@@ -36,13 +36,24 @@ extension IPv6Address {
     internal init(fromSockAddr sockAddr: sockaddr_in6) {
         var localAddr = sockAddr
 
-        // TODO: We should check whether we can reliably pull an interface declaration out
-        // here to be more useful.
-        self = withUnsafeBytes(of: &localAddr.sin6_addr) {
+        let addrData = withUnsafeBytes(of: &localAddr.sin6_addr) {
             precondition($0.count == 16)
-            let addrData = Data(bytes: $0.baseAddress!, count: $0.count)
-            return IPv6Address(addrData)!
+            return Data(bytes: $0.baseAddress!, count: $0.count)
         }
+
+        // A scoped (for example link-local) address is only meaningful together with the interface it
+        // belongs to. `NWInterface` cannot be created from an interface index, but `IPv6Address` accepts the
+        // `address%scope` form with a numeric scope, and resolves it to the interface.
+        if localAddr.sin6_scope_id != 0,
+            let address = IPv6Address(addrData),
+            let scopedAddress = IPv6Address("\(address.debugDescription)%\(localAddr.sin6_scope_id)"),
+            scopedAddress.interface != nil
+        {
+            self = scopedAddress
+            return
+        }
+
+        self = IPv6Address(addrData)!
     }
 }
 
@@ -94,6 +105,9 @@ extension SocketAddress {
             host.rawValue.withUnsafeBytes {
                 precondition($0.count == 16)
                 memcpy(&addr.sin6_addr, $0.baseAddress!, 16)
+            }
+            if let interface = host.interface {
+                addr.sin6_scope_id = UInt32(interface.index)
             }
             self = .init(addr, host: host.debugDescription)
         case .unix(let path):
