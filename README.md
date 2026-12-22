@@ -10,7 +10,7 @@ NIO Transport Services also uses the richer API of Network.framework to give you
 
 Standard NIO applications work with NIO Transport Services when you switch to its event loops and bootstraps.
 
-## Understand the Transport Services name
+## About the Transport Services name
 
 Network.framework is Apple's reference implementation of the [proposed post-sockets API](https://datatracker.ietf.org/wg/taps/charter/) that the IETF Transport Services Working Group (TAPS) develops. To reflect the long-term direction of interfaces like Network.framework, this module is named `NIOTransportServices` rather than `NIONetworkFramework`.
 
@@ -32,7 +32,7 @@ In an Xcode project (Xcode 11 or later), choose File > Swift Packages > Add Pack
 
 NIO Transport Services runs on platforms that support Network.framework: macOS 10.14+, iOS 12+, tvOS 12+, and watchOS 6+.
 
-To let dependencies use NIO Transport Services when it's available and fall back to NIO when it isn't, all code lives behind import guards that check for Network.framework. As a result, you can build NIO Transport Services on platforms where Network.framework isn't available --- including macOS 10.12+, iOS 10+, tvOS 10+, watchOS 6+, and Linux --- but it only functions on macOS 10.14+, iOS 12+, tvOS 12+, and watchOS 6+.
+To let dependencies use NIO Transport Services when it's available and fall back to NIO when it isn't, all code lives behind import guards that check for Network.framework. As a result, you can build NIO Transport Services on platforms where Network.framework isn't available — including macOS 10.12+, iOS 10+, tvOS 10+, watchOS 6+, and Linux — but it only functions on macOS 10.14+, iOS 12+, tvOS 12+, and watchOS 6+.
 
 ## Versioning
 
@@ -40,7 +40,7 @@ Like the rest of the SwiftNIO family, `swift-nio-transport-services` follows [Se
 
 ### NIO Transport Services 1.x
 
-`swift-nio-transport-services` 1.x is part of the SwiftNIO 2 family of repositories and depends only on [`swift-nio`](https://github.com/apple/swift-nio), Swift 5.7, and an Apple OS that supports Network.framework. As the latest version, it lives on the [`main`](https://github.com/apple/swift-nio-transport-services) branch.
+`swift-nio-transport-services` 1.x is part of the SwiftNIO 2 family of repositories and depends only on [`swift-nio`](https://github.com/apple/swift-nio), Swift 6.1, and an Apple OS that supports Network.framework. As the latest version, it lives on the [`main`](https://github.com/apple/swift-nio-transport-services) branch.
 
 To depend on `swift-nio-transport-services`, add the following entry to `dependencies` in your `Package.swift`:
 
@@ -48,7 +48,7 @@ To depend on `swift-nio-transport-services`, add the following entry to `depende
 .package(url: "https://github.com/apple/swift-nio-transport-services.git", from: "1.0.0"),
 ```
 
-Recent versions of SwiftNIO Transport Services support Swift 6.0 and newer. The following table lists the minimum Swift version for each release:
+Recent versions of SwiftNIO Transport Services support Swift 6.1 and newer. The following table lists the minimum Swift version for each release:
 
 SwiftNIO Transport Services | Minimum Swift version
 ----------------------------|----------------------

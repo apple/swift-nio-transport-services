@@ -87,10 +87,10 @@ internal class StateManagedListenerChannel<ChildChannel: StateManagedChannel>: S
     /// The active state, used to safely report channel state across threads.
     internal var isActive0 = ManagedAtomic(false)
 
-    /// A Boolean value that indicates whether a receive call is in flight without its completion handler having run.
+    /// A Boolean value that indicates whether a receive call is in flight with a pending completion handler.
     private var outstandingRead: Bool = false
 
-    /// A Boolean value that indicates whether automatic reading is on for this channel.
+    /// A Boolean value that indicates whether automatic reading is enabled for this channel.
     internal var autoRead: Bool = true
 
     /// The value of `SO_REUSEADDR`.
@@ -105,7 +105,7 @@ internal class StateManagedListenerChannel<ChildChannel: StateManagedChannel>: S
     /// A Boolean value that indicates whether to use peer-to-peer connectivity with Bonjour services.
     internal var enablePeerToPeer = false
 
-    /// The default Multipath service type.
+    /// The default multipath service type.
     internal var multipathServiceType = NWParameters.MultipathServiceType.disabled
 
     /// The event loop group to use for child channels.

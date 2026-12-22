@@ -26,7 +26,7 @@ import Atomics
 /// Channel options for the connection channel.
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 struct TransportServicesChannelOptions {
-    /// A Boolean value that indicates whether automatic reading is on for this channel.
+    /// A Boolean value that indicates whether automatic reading is enabled for this channel.
     internal var autoRead: Bool = true
 
     /// A Boolean value that indicates whether this channel supports remote half-closure.
@@ -187,7 +187,7 @@ internal final class NIOTSConnectionChannel: StateManagedNWConnectionChannel {
     /// The channel activation type that this channel supports.
     internal let supportedActivationType: ActivationType = .connect
 
-    /// A Boolean value that indicates whether a receive call is in flight without its completion handler having run.
+    /// A Boolean value that indicates whether a receive call is in flight with a pending completion handler.
     internal var outstandingRead: Bool = false
 
     /// The options for this channel.
@@ -211,7 +211,7 @@ internal final class NIOTSConnectionChannel: StateManagedNWConnectionChannel {
     /// A Boolean value that indicates whether to use peer-to-peer connectivity when connecting to Bonjour services.
     internal var enablePeerToPeer = false
 
-    /// The default Multipath service type.
+    /// The default multipath service type.
     internal var multipathServiceType = NWParameters.MultipathServiceType.disabled
 
     /// The cache of local and remote socket addresses.

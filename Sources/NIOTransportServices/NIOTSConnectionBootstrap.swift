@@ -160,7 +160,7 @@ public final class NIOTSConnectionBootstrap {
         return self
     }
 
-    /// Specifies a Multipath service type for this connection instead of the event loop default.
+    /// Specifies a multipath service type for this connection instead of the event loop default.
     public func withMultipath(_ type: NWParameters.MultipathServiceType) -> Self {
         self.channelOption(NIOTSChannelOptions.multipathServiceType, value: type)
     }
@@ -307,7 +307,7 @@ public final class NIOTSConnectionBootstrap {
     /// The bootstrap adds these handlers to the front of the `ChannelPipeline` immediately after
     /// `channelInitializer` runs. You can set `protocolHandlers` only once per bootstrap. Typically,
     /// you use `protocolHandlers` for a TLS implementation. Most notably, `NIOClientTCPBootstrap`
-    /// --- NIO's “universal bootstrap” abstraction --- uses `protocolHandlers` to add the required
+    /// — NIO's “universal bootstrap” abstraction — uses `protocolHandlers` to add the required
     /// `ChannelHandler` instances for TLS implementations.
     @preconcurrency
     public func protocolHandlers(_ handlers: @Sendable @escaping () -> [ChannelHandler]) -> Self {

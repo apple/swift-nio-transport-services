@@ -20,7 +20,7 @@ import Dispatch
 import Network
 import Atomics
 
-/// An event loop group whose event loops use Network.framework's post-sockets networking API.
+/// An event loop group backed by Network.framework's post-sockets networking API.
 ///
 /// These `EventLoop` instances provide optimized networking tools for Apple platforms and offer
 /// several advantages over the `SelectableEventLoop` that NIO uses on other platforms:
@@ -114,11 +114,11 @@ public final class NIOTSEventLoopGroup: EventLoopGroup {
 /// Example:
 ///
 /// ```swift
-/// // Create the “universal bootstrap” with `NIOTSClientTLSProvider`.
+/// // Create the "universal bootstrap" with `NIOTSClientTLSProvider`.
 /// let tlsProvider = NIOTSClientTLSProvider()
 /// let bootstrap = NIOClientTCPBootstrap(NIOTSConnectionBootstrap(group: group), tls: tlsProvider)
 ///
-/// // Bootstrap a connection using the “universal bootstrapping mechanism”.
+/// // Bootstrap a connection using the "universal bootstrapping mechanism".
 /// let connection = bootstrap.enableTLS()
 ///                      .connect(host: "example.com", port: 443)
 ///                      .wait()

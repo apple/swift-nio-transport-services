@@ -60,7 +60,7 @@ public struct NIOTSChannelOptions: Sendable {
     @available(OSX 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
     public static let dataTransferReport = NIOTSChannelOptions.Types.NIOTSDataTransferReportOption()
 
-    /// An option that sets the Multipath service type for a connection or listener.
+    /// An option that sets the multipath service type for a connection or listener.
     ///
     /// See ``Types/NIOTSMultipathOption``.
     public static let multipathServiceType = NIOTSChannelOptions.Types.NIOTSMultipathOption()
@@ -179,8 +179,8 @@ extension NIOTSChannelOptions {
 
         /// An option that accesses the data transfer report of the underlying connection.
         ///
-        /// Retrieves `NWConnection.PendingDataTransferReport` (for `NWConnection.DataTransferReport`)
-        /// from the underlying `NWConnection`.
+        /// Retrieves an `NWConnection.PendingDataTransferReport` from the underlying `NWConnection`
+        /// so you can collect a data transfer report.
         ///
         /// This option is valid only with ``NIOTSConnectionBootstrap``.
         @available(OSX 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
@@ -190,7 +190,7 @@ extension NIOTSChannelOptions {
             public init() {}
         }
 
-        /// An option that sets the Multipath behavior for a network connection or listener.
+        /// An option that sets the multipath behavior for a network connection or listener.
         ///
         /// Configures `NWParameters.MultipathServiceType` for an `NWConnection` or `NWListener`.
         @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)

@@ -23,7 +23,7 @@ import Atomics
 
 /// A substate of a channel in the active state.
 ///
-/// Conforming types track finer-grained states while a channel is active --- for example, TCP
+/// Conforming types track finer-grained states while a channel is active — for example, TCP
 /// half-closure states in a TCP stream channel.
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 internal protocol ActiveChannelSubstate {

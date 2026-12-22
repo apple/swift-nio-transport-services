@@ -27,7 +27,7 @@ import Network
 ///         try! group.syncShutdownGracefully()
 ///     }
 ///     let bootstrap = NIOTSDatagramListenerBootstrap(group: group)
-///         // Specify backlog and turn on SO_REUSEADDR for the server itself.
+///         // Specify backlog and enable SO_REUSEADDR for the server itself.
 ///         .serverChannelOption(ChannelOptions.backlog, value: 256)
 ///         .serverChannelOption(ChannelOptions.socketOption(.reuseaddr), value: 1)
 ///

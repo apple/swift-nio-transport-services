@@ -97,7 +97,7 @@ internal final class NIOTSDatagramConnectionChannel: StateManagedNWConnectionCha
     /// The active state, used to safely report channel state across threads.
     internal var isActive0 = ManagedAtomic(false)
 
-    /// A Boolean value that indicates whether a receive call is in flight without its completion handler having run.
+    /// A Boolean value that indicates whether a receive call is in flight with a pending completion handler.
     internal var outstandingRead: Bool = false
 
     /// The options for this channel.

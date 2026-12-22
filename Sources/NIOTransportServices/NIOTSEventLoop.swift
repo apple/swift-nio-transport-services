@@ -35,7 +35,7 @@ public protocol QoSEventLoop: EventLoop {
     @preconcurrency
     func execute(qos: DispatchQoS, _ task: @escaping @Sendable () -> Void)
 
-    /// Schedules a task to run on this event loop after the specified delay and quality of service.
+    /// Schedules a task to run on this event loop at the specified quality of service after a delay.
     @preconcurrency
     func scheduleTask<T>(
         in time: TimeAmount,
@@ -91,7 +91,7 @@ internal final class NIOTSEventLoop: QoSEventLoop, @unchecked Sendable {
     /// SwiftNIO 1.11 or later and call `preconditionInEventLoop` or `assertInEventLoop`.
     ///
     /// Calling `DispatchQueue.sync(execute:)` to submit a block synchronously puts the running
-    /// code on two queues at once --- the queue that submitted the block and the queue where the
+    /// code on two queues at once — the queue that submitted the block and the queue where the
     /// block runs. Dispatching another synchronous block to a third queue puts it on all three at
     /// once. Because libdispatch tracks only one “current” queue at a time in
     /// `DispatchQueue.getSpecific(key:)` (the queue actively running code), you can't detect the

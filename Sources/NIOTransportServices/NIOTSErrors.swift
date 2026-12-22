@@ -24,7 +24,7 @@ public protocol NIOTSError: Error, Equatable {}
 public enum NIOTSErrors: Sendable {
     /// An error indicating that an operation is incompatible with the channel's state.
     ///
-    /// NIO throws this error when a channel receives a request that conflicts with its state ---
+    /// NIO throws this error when a channel receives a request that conflicts with its state —
     /// for example, trying to register a channel that is already registered.
     public struct InvalidChannelStateTransition: NIOTSError {}
 
@@ -45,8 +45,8 @@ public enum NIOTSErrors: Sendable {
 
     /// An error indicating that a channel has no network path available.
     ///
-    /// NIO throws this error when you request path details --- such as remote or local
-    /// addresses --- from a channel that doesn't have a path.
+    /// NIO throws this error when you request path details — such as remote or local
+    /// addresses — from a channel that doesn't have a path.
     public struct NoCurrentPath: NIOTSError {}
 
     /// An error indicating that a channel has no underlying connection available.

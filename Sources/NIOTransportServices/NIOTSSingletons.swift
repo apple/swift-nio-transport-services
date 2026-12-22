@@ -21,8 +21,8 @@ extension NIOTSEventLoopGroup {
     /// A globally shared, lazily initialized singleton event loop group.
     ///
     /// SwiftNIO encourages precise management of operating system resources such as threads and
-    /// file descriptors. However, programs usually share some resources --- such as the main
-    /// `EventLoopGroup` --- globally. Many programs otherwise have to pass an `EventLoopGroup`
+    /// file descriptors. However, programs usually share some resources — such as the main
+    /// `EventLoopGroup` — globally. Many programs otherwise have to pass an `EventLoopGroup`
     /// around even when they don't need to shut it down and release all operating system resources.
     /// Use this singleton ``NIOTSEventLoopGroup`` when your app or library needs a shared group
     /// that stays alive for the lifetime of the process.
@@ -33,7 +33,7 @@ extension NIOTSEventLoopGroup {
     /// `NIOSingletons.groupLoopCountSuggestion` sets the loop count for this group.
     ///
     /// > Note: If you don't want any code to create global singleton resources, set
-    /// > `NIOSingletons.singletonsEnabledSuggestion` to `false`. Any code that then tries to use
+    /// > `NIOSingletons.singletonsEnabledSuggestion` to `false`. Any subsequent attempt to use
     /// > the global singletons crashes.
     public static var singleton: NIOTSEventLoopGroup {
         NIOSingletons.transportServicesEventLoopGroup
@@ -56,8 +56,8 @@ extension NIOSingletons {
     /// A globally shared, lazily initialized singleton transport services event loop group.
     ///
     /// SwiftNIO encourages precise management of operating system resources such as threads and
-    /// file descriptors. However, programs usually share some resources --- such as the main
-    /// `EventLoopGroup` --- globally. Many programs otherwise have to pass an `EventLoopGroup`
+    /// file descriptors. However, programs usually share some resources — such as the main
+    /// `EventLoopGroup` — globally. Many programs otherwise have to pass an `EventLoopGroup`
     /// around even when they don't need to shut it down and release all operating system resources.
     /// Use this singleton ``NIOTSEventLoopGroup`` when your app or library needs a shared group
     /// that stays alive for the lifetime of the process.
@@ -68,7 +68,7 @@ extension NIOSingletons {
     /// `NIOSingletons.groupLoopCountSuggestion` sets the loop count for this group.
     ///
     /// > Note: If you don't want any code to create global singleton resources, set
-    /// > `NIOSingletons.singletonsEnabledSuggestion` to `false`. Any code that then tries to use
+    /// > `NIOSingletons.singletonsEnabledSuggestion` to `false`. Any subsequent attempt to use
     /// > the global singletons crashes.
     @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
     public static var transportServicesEventLoopGroup: NIOTSEventLoopGroup {

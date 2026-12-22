@@ -27,7 +27,7 @@ import Network
 ///         try! group.syncShutdownGracefully()
 ///     }
 ///     let bootstrap = NIOTSListenerBootstrap(group: group)
-///         // Specify backlog and turn on SO_REUSEADDR for the server itself.
+///         // Specify backlog and enable SO_REUSEADDR for the server itself.
 ///         .serverChannelOption(ChannelOptions.backlog, value: 256)
 ///         .serverChannelOption(ChannelOptions.socketOption(.reuseaddr), value: 1)
 ///
@@ -278,10 +278,10 @@ public final class NIOTSListenerBootstrap {
         return self
     }
 
-    /// Specifies a Multipath service type for this listener instead of the event loop default.
+    /// Specifies a multipath service type for this listener instead of the event loop default.
     ///
-    /// > Important: Listeners don't appear to support Multipath service, as described at
-    /// > https://www.mptcp.dev/macOS.html. Turning on Multipath can cause unexpected errors,
+    /// > Important: Listeners don't appear to support multipath service, as described at
+    /// > https://www.mptcp.dev/macOS.html. Enabling multipath can cause unexpected errors,
     /// > so use this method with caution.
     public func withMultipath(_ type: NWParameters.MultipathServiceType) -> Self {
         self.serverChannelOption(NIOTSChannelOptions.multipathServiceType, value: type)

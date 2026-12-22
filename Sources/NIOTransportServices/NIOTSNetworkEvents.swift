@@ -27,7 +27,7 @@ public enum NIOTSNetworkEvents: Sendable {
     /// An event indicating that a better network path is available to the remote endpoint.
     ///
     /// NIO fires this event when the system reports a better path to the endpoint that a `Channel`
-    /// connects to --- for example, when the connection uses an expensive cellular link and a
+    /// is connected to — for example, when the connection uses an expensive cellular link and a
     /// cheaper Wi-Fi connection becomes available.
     ///
     /// When you handle this event, open a new connection and move your work to it before closing
@@ -105,7 +105,7 @@ public enum NIOTSNetworkEvents: Sendable {
     /// An event indicating that the system can't connect yet and is waiting for network changes.
     ///
     /// NIO fires this event when the system reports that it can't immediately connect to the
-    /// remote endpoint, but a change in network conditions might allow the connection later ---
+    /// remote endpoint, but a change in network conditions might allow the connection later —
     /// for example, when Airplane Mode is on or the app can't use cellular data.
     public struct WaitingForConnectivity: NIOTSNetworkEvent {
         /// The transient error explaining why the connection couldn't start.
