@@ -21,8 +21,9 @@ import Dispatch
 import Network
 import Atomics
 
-/// Listener channels do not have active substates: they are either active or they
-/// are not.
+/// The active substate for listener channels.
+///
+/// Listener channels don't have distinct active substates: they're either active or inactive.
 enum ListenerActiveSubstate: ActiveChannelSubstate {
     case active
 
@@ -40,18 +41,18 @@ enum ProtocolOptions {
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 internal class StateManagedListenerChannel<ChildChannel: StateManagedChannel>: StateManagedChannel {
     typealias ActiveSubstate = ListenerActiveSubstate
-    /// The `ByteBufferAllocator` for this `Channel`.
+    /// The byte buffer allocator for this channel.
     public let allocator = ByteBufferAllocator()
 
-    /// An `EventLoopFuture` that will complete when this channel is finally closed.
+    /// A future that completes when this channel closes.
     public var closeFuture: EventLoopFuture<Void> {
         self.closePromise.futureResult
     }
 
-    /// The parent `Channel` for this one, if any.
+    /// The parent channel for this channel, if any.
     public let parent: Channel? = nil
 
-    /// The `EventLoop` this `Channel` belongs to.
+    /// The event loop this channel belongs to.
     internal let tsEventLoop: NIOTSEventLoop
 
     // This is really a constant (set in .init) but needs `self` to be constructed and therefore a `var`.
@@ -60,75 +61,77 @@ internal class StateManagedListenerChannel<ChildChannel: StateManagedChannel>: S
 
     internal let closePromise: EventLoopPromise<Void>
 
-    /// The underlying `NWListener` that this `Channel` wraps. This is only non-nil
-    /// after the initial connection attempt has been made.
+    /// The underlying network listener that this channel wraps.
+    ///
+    /// This `NWListener` is non-nil only after the initial bind attempt starts.
     internal var nwListener: NWListener?
 
     /// The TLS options for this listener.
     internal let tlsOptions: NWProtocolTLS.Options?
 
-    /// A customization point for this listener's `NWParameters`.
+    /// A closure that customizes this listener's network parameters.
     internal let nwParametersConfigurator: (@Sendable (NWParameters) -> Void)?
 
-    /// The `DispatchQueue` that socket events for this connection will be dispatched onto.
+    /// The Dispatch queue that receives socket events for this listener.
     internal let connectionQueue: DispatchQueue
 
-    /// An `EventLoopPromise` that will be succeeded or failed when a bind attempt succeeds or fails.
+    /// A promise that succeeds or fails when a bind attempt completes.
     internal var bindPromise: EventLoopPromise<Void>?
 
-    /// The state of this connection channel.
+    /// The state of this listener channel.
     internal var state: ChannelState<ListenerActiveSubstate> = .idle
 
-    /// The kinds of channel activation this channel supports
+    /// The channel activation type that this channel supports.
     internal let supportedActivationType: ActivationType = .bind
 
-    /// The active state, used for safely reporting the channel state across threads.
+    /// The active state, used to safely report channel state across threads.
     internal var isActive0 = ManagedAtomic(false)
 
-    /// Whether a call to NWListener.receive has been made, but the completion
-    /// handler has not yet been invoked.
+    /// A Boolean value that indicates whether a receive call is in flight without its completion handler having run.
     private var outstandingRead: Bool = false
 
-    /// Whether autoRead is enabled for this channel.
+    /// A Boolean value that indicates whether automatic reading is on for this channel.
     internal var autoRead: Bool = true
 
-    /// The value of SO_REUSEADDR.
+    /// The value of `SO_REUSEADDR`.
     internal var reuseAddress = false
 
-    /// The value of SO_REUSEPORT.
+    /// The value of `SO_REUSEPORT`.
     internal var reusePort = false
 
-    /// The value of the allowLocalEndpointReuse option.
+    /// The value of the `allowLocalEndpointReuse` option.
     internal var allowLocalEndpointReuse = false
 
-    /// Whether to enable peer-to-peer connectivity when using Bonjour services.
+    /// A Boolean value that indicates whether to use peer-to-peer connectivity with Bonjour services.
     internal var enablePeerToPeer = false
 
-    /// The default multipath service type.
+    /// The default Multipath service type.
     internal var multipathServiceType = NWParameters.MultipathServiceType.disabled
 
     /// The event loop group to use for child channels.
     internal let childLoopGroup: EventLoopGroup
 
-    /// The QoS to use for child channels.
+    /// The quality of service to use for child channels.
     internal let childChannelQoS: DispatchQoS?
 
     /// The TLS options to use for child channels.
     internal let childTLSOptions: NWProtocolTLS.Options?
 
-    /// A customization point for each child's `NWParameters`.
+    /// A closure that customizes each child channel's network parameters.
     internal let childNWParametersConfigurator: (@Sendable (NWParameters) -> Void)?
 
-    /// The cache of the local and remote socket addresses. Must be accessed using _addressCacheLock.
+    /// The cache of local and remote socket addresses.
+    ///
+    /// Access this property while holding `_addressCacheLock`.
     internal var addressCache = AddressCache(local: nil, remote: nil)
 
-    /// A lock that guards the _addressCache.
+    /// A lock that guards `addressCache`.
     internal let _addressCacheLock = NIOLock()
 
-    /// The protocol level options for this listener.
+    /// The protocol-level options for this listener.
     var protocolOptions: ProtocolOptions
 
-    /// The protocol level options to use for child channels.
+    /// The protocol-level options to use for child channels.
     var childProtocolOptions: ProtocolOptions
 
     internal init(
@@ -201,7 +204,7 @@ internal class StateManagedListenerChannel<ChildChannel: StateManagedChannel>: S
 
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 extension StateManagedListenerChannel {
-    /// The `ChannelPipeline` for this `Channel`.
+    /// The channel pipeline for this channel.
     public var pipeline: ChannelPipeline {
         self._pipeline
     }
@@ -216,7 +219,7 @@ extension StateManagedListenerChannel {
         self.addressCache.remote
     }
 
-    /// Whether this channel is currently writable.
+    /// A Boolean value that indicates whether this channel is writable.
     public var isWritable: Bool {
         // TODO: implement
         true
@@ -443,10 +446,10 @@ extension StateManagedListenerChannel {
         // Flush is not supported on listening channels.
     }
 
-    /// Perform a read from the network.
+    /// Requests a read from the network.
     ///
-    /// This method has a slightly strange semantic, because we do not allow multiple reads at once. As a result, this
-    /// is a *request* to read, and if there is a read already being processed then this method will do nothing.
+    /// Because the channel doesn't allow multiple concurrent reads, this method acts as a
+    /// *request* to read and does nothing when a read is already in progress.
     public func read0() {
         // AutoRead is currently mandatory, so this method does nothing.
     }
@@ -495,7 +498,7 @@ extension StateManagedListenerChannel {
         return
     }
 
-    /// A function that will trigger a socket read if necessary.
+    /// Triggers a socket read if necessary.
     internal func readIfNeeded0() {
         // AutoRead is currently mandatory, so this does nothing.
     }
@@ -504,7 +507,9 @@ extension StateManagedListenerChannel {
 // MARK:- Implementations of the callbacks passed to NWListener.
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 extension StateManagedListenerChannel {
-    /// Called by the underlying `NWListener` when its internal state has changed.
+    /// Handles internal state changes reported by the underlying network listener.
+    ///
+    /// The underlying `NWListener` calls this method when its state changes.
     private func stateUpdateHandler(newState: NWListener.State) {
         switch newState {
         case .setup:
@@ -533,7 +538,7 @@ extension StateManagedListenerChannel {
 // MARK:- Implementations of state management for the channel.
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 extension StateManagedListenerChannel {
-    /// Make the channel active.
+    /// Transitions the channel to the active state after binding completes.
     private func bindComplete0() {
         let promise = self.bindPromise
         self.bindPromise = nil

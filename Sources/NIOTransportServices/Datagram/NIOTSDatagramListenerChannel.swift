@@ -23,7 +23,7 @@ import Atomics
 
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 internal final class NIOTSDatagramListenerChannel: StateManagedListenerChannel<NIOTSDatagramConnectionChannel> {
-    /// The TCP options for this listener.
+    /// The UDP options for this listener.
     private var udpOptions: NWProtocolUDP.Options {
         get {
             guard case .udp(let options) = protocolOptions else {
@@ -48,7 +48,7 @@ internal final class NIOTSDatagramListenerChannel: StateManagedListenerChannel<N
         }
     }
 
-    /// The TCP options to use for child channels.
+    /// The UDP options to use for child channels.
     private var childUDPOptions: NWProtocolUDP.Options {
         get {
             guard case .udp(let options) = childProtocolOptions else {
@@ -73,9 +73,9 @@ internal final class NIOTSDatagramListenerChannel: StateManagedListenerChannel<N
         }
     }
 
-    /// Create a `NIOTSDatagramListenerChannel` on a given `NIOTSEventLoop`.
+    /// Creates a datagram listener channel on the specified transport services event loop.
     ///
-    /// Note that `NIOTSDatagramListenerChannel` objects cannot be created on arbitrary loops types.
+    /// You can't create `NIOTSDatagramListenerChannel` instances on arbitrary `EventLoop` types.
     internal convenience init(
         eventLoop: NIOTSEventLoop,
         qos: DispatchQoS? = nil,
@@ -101,7 +101,9 @@ internal final class NIOTSDatagramListenerChannel: StateManagedListenerChannel<N
         )
     }
 
-    /// Create a `NIOTSDatagramListenerChannel` with an already-established `NWListener`.
+    /// Creates a datagram listener channel wrapping an existing network listener.
+    ///
+    /// Wraps an already-established `NWListener` on the specified `NIOTSEventLoop`.
     internal convenience init(
         wrapping listener: NWListener,
         on eventLoop: NIOTSEventLoop,
@@ -129,7 +131,9 @@ internal final class NIOTSDatagramListenerChannel: StateManagedListenerChannel<N
         )
     }
 
-    /// Called by the underlying `NWListener` when a new connection has been received.
+    /// Handles a new inbound connection from the underlying network listener.
+    ///
+    /// The underlying `NWListener` calls this method when it receives a new `NWConnection`.
     internal override func newConnectionHandler(connection: NWConnection) {
         guard self.isActive else {
             return

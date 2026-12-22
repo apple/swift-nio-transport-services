@@ -26,14 +26,15 @@ import Atomics
 /// Channel options for the connection channel.
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 struct TransportServicesChannelOptions {
-    /// Whether autoRead is enabled for this channel.
+    /// A Boolean value that indicates whether automatic reading is on for this channel.
     internal var autoRead: Bool = true
 
-    /// Whether we support remote half closure. If not true, remote half closure will
-    /// cause connection drops.
+    /// A Boolean value that indicates whether this channel supports remote half-closure.
+    ///
+    /// When `false`, remote half-closure drops the connection.
     internal var supportRemoteHalfClosure: Bool = false
 
-    /// Whether this channel should wait for the connection to become active.
+    /// A Boolean value that indicates whether this channel waits for the connection to become active.
     internal var waitForActivity: Bool = true
 }
 
@@ -51,31 +52,29 @@ internal struct AddressCache {
 /// A structure that manages backpressure signaling on this channel.
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 internal struct BackpressureManager {
-    /// Whether the channel is writable, given the current watermark state.
+    /// A Boolean value that indicates whether the channel is writable for the watermark state.
     ///
-    /// This is an atomic only because the channel writability flag needs to be safe to access from multiple
-    /// threads. All activity in this structure itself is expected to be thread-safe.
+    /// This property is atomic so multiple threads can safely read the channel writability flag.
+    /// All other activity in this structure runs on the event loop thread.
     ///
-    /// All code that operates on this atomic uses load/store, not compareAndSwap. This is because we know
-    /// that this atomic is only ever written from one thread: the event loop thread. All unsynchronized
-    /// access is only reading. As a result, we don't have racing writes, and don't need CAS. This is good,
-    /// because in most cases these loads/stores will be free, as the user will never actually check the
-    /// channel writability from another thread, meaning this cache line is uncontended. CAS is never free:
-    /// it always has some substantial runtime cost over loads/stores.
+    /// Code operating on this atomic uses load and store instead of compare-and-swap (CAS),
+    /// because only the event loop thread writes to it and all unsynchronized access is read-only.
+    /// Without racing writes, CAS isn't needed. In most cases, loads and stores are free because
+    /// callers rarely check channel writability from another thread, keeping this cache line
+    /// uncontended. CAS always carries runtime cost over loads and stores.
     let writable = ManagedAtomic(true)
 
     /// The number of bytes outstanding on the network.
     private var outstandingBytes: Int = 0
 
-    /// The watermarks currently configured by the user.
+    /// The configured write buffer watermarks.
     private(set) var waterMarks = ChannelOptions.Types.WriteBufferWaterMark(low: 32 * 1024, high: 64 * 1024)
 
-    /// Adds `newBytes` to the queue of outstanding bytes, and returns whether this
-    /// has caused a writability change.
+    /// Adds queued bytes to the outstanding count and returns a Boolean value that indicates whether writability changed.
     ///
-    /// - parameters:
-    ///     - newBytes: the number of bytes queued to send, but not yet sent.
-    /// - returns: Whether the state changed.
+    /// - Parameters:
+    ///   - newBytes: The number of bytes queued to send, but not yet sent.
+    /// - Returns: `true` if the writability state changed; otherwise, `false`.
     mutating func writabilityChanges(whenQueueingBytes newBytes: Int) -> Bool {
         self.outstandingBytes += newBytes
         if self.outstandingBytes > self.waterMarks.high && self.writable.load(ordering: .relaxed) {
@@ -86,12 +85,11 @@ internal struct BackpressureManager {
         return false
     }
 
-    /// Removes `sentBytes` from the queue of outstanding bytes, and returns whether this
-    /// has caused a writability change.
+    /// Removes sent bytes from the outstanding count and returns a Boolean value that indicates whether writability changed.
     ///
-    /// - parameters:
-    ///     - newBytes: the number of bytes sent to the network.
-    /// - returns: Whether the state changed.
+    /// - Parameters:
+    ///   - sentBytes: The number of bytes sent to the network.
+    /// - Returns: `true` if the writability state changed; otherwise, `false`.
     mutating func writabilityChanges(whenBytesSent sentBytes: Int) -> Bool {
         self.outstandingBytes -= sentBytes
         if self.outstandingBytes < self.waterMarks.low && !self.writable.load(ordering: .relaxed) {
@@ -102,12 +100,11 @@ internal struct BackpressureManager {
         return false
     }
 
-    /// Updates the watermarks to `waterMarks`, and returns whether this change has changed the
-    /// writability state of the channel.
+    /// Updates the write buffer watermarks and returns a Boolean value that indicates whether writability changed.
     ///
-    /// - parameters:
-    ///     - waterMarks: The new waterMarks to use.
-    /// - returns: Whether the state changed.
+    /// - Parameters:
+    ///   - waterMarks: The new `WriteBufferWaterMark` values to use.
+    /// - Returns: `true` if the writability state changed; otherwise, `false`.
     mutating func writabilityChanges(
         whenUpdatingWaterMarks waterMarks: ChannelOptions.Types.WriteBufferWaterMark
     ) -> Bool {
@@ -128,18 +125,18 @@ internal struct BackpressureManager {
 
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 internal final class NIOTSConnectionChannel: StateManagedNWConnectionChannel {
-    /// The `ByteBufferAllocator` for this `Channel`.
+    /// The byte buffer allocator for this channel.
     public let allocator = ByteBufferAllocator()
 
-    /// An `EventLoopFuture` that will complete when this channel is finally closed.
+    /// A future that completes when this channel closes.
     public var closeFuture: EventLoopFuture<Void> {
         self.closePromise.futureResult
     }
 
-    /// The parent `Channel` for this one, if any.
+    /// The parent channel for this channel, if any.
     public let parent: Channel?
 
-    /// The `EventLoop` this `Channel` belongs to.
+    /// The event loop this channel belongs to.
     internal let tsEventLoop: NIOTSEventLoop
 
     // This is really a constant (set in .init) but needs `self` to be constructed and therefore a `var`.
@@ -148,20 +145,21 @@ internal final class NIOTSConnectionChannel: StateManagedNWConnectionChannel {
 
     internal let closePromise: EventLoopPromise<Void>
 
-    /// The underlying `NWConnection` that this `Channel` wraps. This is only non-nil
-    /// after the initial connection attempt has been made.
+    /// The underlying network connection that this channel wraps.
+    ///
+    /// This `NWConnection` is non-nil only after the initial connection attempt starts.
     internal var connection: NWConnection?
 
-    /// The minimum length of data to receive from this connection, until the content is complete.
+    /// The minimum length of data to receive from this connection until the content is complete.
     internal var minimumIncompleteReceiveLength: Int
 
     /// The maximum length of data to receive from this connection in a single completion.
     internal var maximumReceiveLength: Int
 
-    /// The `DispatchQueue` that socket events for this connection will be dispatched onto.
+    /// The Dispatch queue that receives socket events for this connection.
     internal let connectionQueue: DispatchQueue
 
-    /// An `EventLoopPromise` that will be succeeded or failed when a connection attempt succeeds or fails.
+    /// A promise that succeeds or fails when a connection attempt completes.
     internal var connectPromise: EventLoopPromise<Void>?
 
     internal let nwParametersConfigurator: (@Sendable (NWParameters) -> Void)?
@@ -183,41 +181,42 @@ internal final class NIOTSConnectionChannel: StateManagedNWConnectionChannel {
     /// The state of this connection channel.
     internal var state: ChannelState<ActiveSubstate> = .idle
 
-    /// The active state, used for safely reporting the channel state across threads.
+    /// The active state, used to safely report channel state across threads.
     internal let isActive0 = ManagedAtomic(false)
 
-    /// The kinds of channel activation this channel supports
+    /// The channel activation type that this channel supports.
     internal let supportedActivationType: ActivationType = .connect
 
-    /// Whether a call to NWConnection.receive has been made, but the completion
-    /// handler has not yet been invoked.
+    /// A Boolean value that indicates whether a receive call is in flight without its completion handler having run.
     internal var outstandingRead: Bool = false
 
     /// The options for this channel.
     internal var options = TransportServicesChannelOptions()
 
-    /// Any pending writes that have yet to be delivered to the network stack.
+    /// Pending writes waiting for delivery to the network stack.
     internal var pendingWrites = CircularBuffer<PendingWrite>(initialCapacity: 8)
 
-    /// An object to keep track of pending writes and manage our backpressure signaling.
+    /// The backpressure manager that tracks pending writes and writability signaling.
     internal var _backpressureManager = BackpressureManager()
 
-    /// The value of SO_REUSEADDR.
+    /// The value of `SO_REUSEADDR`.
     internal var reuseAddress = false
 
-    /// The value of SO_REUSEPORT.
+    /// The value of `SO_REUSEPORT`.
     internal var reusePort = false
 
-    /// The value of the allowLocalEndpointReuse option.
+    /// The value of the `allowLocalEndpointReuse` option.
     internal var allowLocalEndpointReuse = false
 
-    /// Whether to use peer-to-peer connectivity when connecting to Bonjour services.
+    /// A Boolean value that indicates whether to use peer-to-peer connectivity when connecting to Bonjour services.
     internal var enablePeerToPeer = false
 
-    /// The default multipath service type.
+    /// The default Multipath service type.
     internal var multipathServiceType = NWParameters.MultipathServiceType.disabled
 
-    /// The cache of the local and remote socket addresses. Must be accessed using _addressCacheLock.
+    /// The cache of local and remote socket addresses.
+    ///
+    /// Access this property while holding `_addressCacheLock`.
     internal var _addressCache = AddressCache(local: nil, remote: nil)
 
     internal var addressCache: AddressCache {
@@ -233,21 +232,21 @@ internal final class NIOTSConnectionChannel: StateManagedNWConnectionChannel {
         }
     }
 
-    /// A lock that guards the _addressCache.
+    /// A lock that guards `_addressCache`.
     internal let _addressCacheLock = NIOLock()
 
-    /// The `NIOPooledRecvBufferAllocator` used to allocate buffers for incoming data
+    /// The pooled receive buffer allocator for incoming data.
     private var recvBufferPool: NIOPooledRecvBufferAllocator
 
-    /// A constant to hold the maximum amount of buffers that should be created by the `NIOPooledRecvBufferAllocator`
+    /// The maximum number of buffers for the pooled receive buffer allocator to create.
     ///
-    /// Once we allow multiple messages per read on the channel, this should become a `maxMessagesPerRead` property
-    /// and a corresponding channel option that users can configure.
+    /// Once the channel supports multiple messages per read, this can become a
+    /// `maxMessagesPerRead` property with a configurable channel option.
     private let recvBufferPoolCapacity = 4
 
-    /// Create a `NIOTSConnectionChannel` on a given `NIOTSEventLoop`.
+    /// Creates a connection channel on the specified transport services event loop.
     ///
-    /// Note that `NIOTSConnectionChannel` objects cannot be created on arbitrary loops types.
+    /// You can't create `NIOTSConnectionChannel` instances on arbitrary `EventLoop` types.
     internal init(
         eventLoop: NIOTSEventLoop,
         parent: Channel? = nil,
@@ -274,7 +273,9 @@ internal final class NIOTSConnectionChannel: StateManagedNWConnectionChannel {
         self._pipeline = ChannelPipeline(channel: self)
     }
 
-    /// Create a `NIOTSConnectionChannel` with an already-established `NWConnection`.
+    /// Creates a connection channel wrapping an existing network connection.
+    ///
+    /// Wraps an already-established `NWConnection` on the specified `NIOTSEventLoop`.
     internal convenience init(
         wrapping connection: NWConnection,
         on eventLoop: NIOTSEventLoop,
@@ -345,24 +346,22 @@ extension NIOTSConnectionChannel: Channel {
 extension NIOTSConnectionChannel: StateManagedChannel {
     typealias ActiveSubstate = TCPSubstate
 
-    /// A TCP connection may be fully open or partially open. In the fully open state, both
-    /// peers may send data. In the partially open states, only one of the two peers may send
-    /// data.
+    /// The half-closure substate of an active TCP connection.
     ///
-    /// We keep track of this to manage the half-closure state of the TCP connection.
+    /// A TCP connection can be fully open or partially open. In the fully open state, both peers
+    /// can send data. In a partially open state, only one peer can send data.
     enum TCPSubstate: NWConnectionSubstate {
-        /// Both peers may send.
+        /// Both peers can send data.
         case open
 
-        /// This end of the connection has sent a FIN. We may only receive data.
+        /// The local peer sent a FIN and can only receive data.
         case halfClosedLocal
 
-        /// The remote peer has sent a FIN. We may still send data, but cannot expect to
-        /// receive more.
+        /// The remote peer sent a FIN; the local peer can still send data, but can't expect to receive more.
         case halfClosedRemote
 
-        /// The channel is "active", but there can be no forward momentum here. The only valid
-        /// thing to do in this state is drop the channel.
+        /// Both sides are closed while the channel is still in the active state; the only valid
+        /// action is to drop the channel.
         case closed
 
         init() {
@@ -400,12 +399,13 @@ extension NIOTSConnectionChannel: StateManagedChannel {
 // MARK:- Implementations of the callbacks passed to NWConnection.
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 extension NIOTSConnectionChannel {
-    /// Called by the underlying `NWConnection` when a network receive has completed.
+    /// Handles a completed network receive from the underlying connection.
     ///
-    /// The state matrix here is large. If `content` is non-nil, some data was received: we need to send it down the pipeline
-    /// and call channelReadComplete. This may be nil, in which case we expect either `isComplete` to be `true` or `error`
-    /// to be non-nil. `isComplete` indicates half-closure on the read side of a connection. `error` is set if the receive
-    /// did not complete due to an error, though there may still be some data.
+    /// The underlying `NWConnection` calls this method when a receive completes. If `content` is
+    /// non-nil, the channel sends the received data through the pipeline and calls
+    /// `fireChannelReadComplete`. If `content` is `nil`, either `isComplete` is `true` (indicating
+    /// read-side half-closure) or `error` is non-nil (indicating the receive failed, though `content`
+    /// can still carry data alongside an error).
     private func dataReceivedHandler(
         content: Data?,
         context: NWConnection.ContentContext?,
@@ -446,9 +446,10 @@ extension NIOTSConnectionChannel {
         self.readIfNeeded0()
     }
 
-    /// Called by the underlying `NWConnection` when a better path for this connection is available.
+    /// Notifies the channel pipeline when the underlying connection reports a better path change.
     ///
-    /// Notifies the channel pipeline of the new option.
+    /// The underlying `NWConnection` calls this method when a better path becomes available or
+    /// unavailable.
     private func betterPathHandler(available: Bool) {
         if available {
             self.pipeline.fireUserInboundEventTriggered(NIOTSNetworkEvents.BetterPathAvailable())
@@ -457,16 +458,16 @@ extension NIOTSConnectionChannel {
         }
     }
 
-    /// Called by the underlying `NWConnection` when a path becomes viable or non-viable
+    /// Notifies the channel pipeline when the underlying connection's viability changes.
     ///
-    /// Notifies the channel pipeline of the new viability.
+    /// The underlying `NWConnection` calls this method when a path becomes viable or nonviable.
     private func viabilityUpdateHandler(_ isViable: Bool) {
         self.pipeline.fireUserInboundEventTriggered(NIOTSNetworkEvents.ViabilityUpdate(isViable: isViable))
     }
 
-    /// Called by the underlying `NWConnection` when this connection changes its network path.
+    /// Notifies the channel pipeline when the underlying connection switches network paths.
     ///
-    /// Notifies the channel pipeline of the new path.
+    /// The underlying `NWConnection` calls this method when the connection changes its `NWPath`.
     private func pathChangedHandler(newPath path: NWPath) {
         self.pipeline.fireUserInboundEventTriggered(NIOTSNetworkEvents.PathChanged(newPath: path))
     }
@@ -475,7 +476,7 @@ extension NIOTSConnectionChannel {
 // MARK:- Implementations of state management for the channel.
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 extension NIOTSConnectionChannel {
-    /// Whether the inbound side of the connection is still open.
+    /// A Boolean value that indicates whether the inbound side of the connection is still open.
     internal var _inboundStreamOpen: Bool {
         switch self.state {
         case .active(.open), .active(.halfClosedLocal):
@@ -485,18 +486,19 @@ extension NIOTSConnectionChannel {
         }
     }
 
-    /// Drop all outstanding writes. Must only be called in the inactive
-    /// state.
+    /// Drops all outstanding writes.
+    ///
+    /// Call this method only when the channel is inactive.
     private func dropOutstandingWrites(error: Error) {
         while self.pendingWrites.count > 0 {
             self.pendingWrites.removeFirst().promise?.fail(error)
         }
     }
 
-    /// Handle a read EOF.
+    /// Handles an inbound end-of-file condition.
     ///
-    /// If the user has indicated they support half-closure, we will emit the standard half-closure
-    /// event. If they have not, we upgrade this to regular closure.
+    /// If the channel supports remote half-closure, it emits `ChannelEvent.inputClosed`.
+    /// Otherwise, it closes the channel with `ChannelError.eof`.
     private func didReadEOF() {
         if self.options.supportRemoteHalfClosure {
             // This is a half-closure, but the connection is still valid.
@@ -556,9 +558,16 @@ extension NIOTSConnectionChannel {
 
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 extension Channel {
-    /// Retrieves the metadata for a specific protocol from the underlying ``NWConnection``
-    /// - Throws: If `self` isn't a `NIOTS` channel with a `NWConnection` this method will throw
-    /// ``NIOTSChannelIsNotATransportServicesChannel`` or ``NIOTSConnectionNotInitialized``.
+    /// Retrieves metadata for a specific protocol asynchronously from the underlying network connection.
+    ///
+    /// Queries the underlying `NWConnection` for `NWProtocolMetadata` matching `definition`. If
+    /// `self` isn't a NIO Transport Services connection channel backed by an initialized
+    /// `NWConnection`, the returned `EventLoopFuture` fails with
+    /// ``NIOTSChannelIsNotANIOTSConnectionChannel`` or ``NIOTSConnectionNotInitialized``.
+    ///
+    /// - Parameters:
+    ///   - definition: The `NWProtocolDefinition` identifying the protocol to query.
+    /// - Returns: An `EventLoopFuture` that resolves to the `NWProtocolMetadata`, or `nil` if unavailable.
     public func getMetadata(definition: NWProtocolDefinition) -> EventLoopFuture<NWProtocolMetadata?> {
         guard let channel = self as? NIOTSConnectionChannel else {
             return self.eventLoop.makeFailedFuture(NIOTSChannelIsNotANIOTSConnectionChannel())
@@ -574,10 +583,19 @@ extension Channel {
         }
     }
 
-    /// Retrieves the metadata for a specific protocol from the underlying ``NWConnection``
-    /// - Precondition: Must be called on the `EventLoop` the `Channel` is running on.
-    /// - Throws: If `self` isn't a `NIOTS` channel with a `NWConnection` this method will throw
-    /// ``NIOTSChannelIsNotATransportServicesChannel`` or ``NIOTSConnectionNotInitialized``.
+    /// Retrieves metadata for a specific protocol synchronously from the underlying network connection.
+    ///
+    /// Queries the underlying `NWConnection` for `NWProtocolMetadata` matching `definition`.
+    ///
+    /// - Precondition: Call this method on the `EventLoop` that the `Channel` runs on.
+    /// - Parameters:
+    ///   - definition: The `NWProtocolDefinition` identifying the protocol to query.
+    ///   - file: The file where the precondition check reports failures.
+    ///   - line: The line where the precondition check reports failures.
+    /// - Returns: The `NWProtocolMetadata` for `definition`, or `nil` if unavailable.
+    /// - Throws: ``NIOTSChannelIsNotANIOTSConnectionChannel`` if `self` isn't a NIO Transport
+    ///   Services connection channel, or ``NIOTSConnectionNotInitialized`` if its `NWConnection`
+    ///   isn't initialized.
     public func getMetadataSync(
         definition: NWProtocolDefinition,
         file: StaticString = #fileID,

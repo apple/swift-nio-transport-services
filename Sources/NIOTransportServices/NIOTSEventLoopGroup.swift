@@ -20,31 +20,24 @@ import Dispatch
 import Network
 import Atomics
 
-/// An `EventLoopGroup` containing `EventLoop`s specifically designed for use with
-/// Network.framework's post-sockets networking API.
+/// An event loop group whose event loops use Network.framework's post-sockets networking API.
 ///
-/// These `EventLoop`s provide highly optimised and powerful networking tools for
-/// the Darwin platforms. They have a number of advantages over the regular
-/// `SelectableEventLoop` that NIO uses on other platforms. In particular:
+/// These `EventLoop` instances provide optimized networking tools for Apple platforms and offer
+/// several advantages over the `SelectableEventLoop` that NIO uses on other platforms:
 ///
-/// - The use of `DispatchQueue`s to schedule tasks allows the Darwin kernels to make
-///     intelligent scheduling decisions, as well as to maintain QoS and ensure that
-///     tasks required to handle networking in your application are given appropriate
-///     priority by the system.
-/// - Network.framework provides powerful tools for observing network state and managing
-///     connections on devices with highly fluid networking environments, such as laptops
-///     and mobile devices. These tools can be exposed to `Channel`s using this backend.
-/// - Network.framework brings the networking stack into userspace, reducing the overhead
-///     of most network operations by removing syscalls, and greatly increasing the safety
-///     and security of the network stack.
-/// - The applications networking needs are more effectively communicated to the kernel,
-///     allowing mobile devices to change radio configuration and behaviour as needed to
-///     take advantage of the various interfaces available on mobile devices.
+/// - Scheduling tasks with `DispatchQueue` lets the Darwin kernel make scheduling decisions,
+///   preserve quality of service (QoS), and prioritize your app's networking tasks.
+/// - Network.framework provides tools for observing network state and managing connections on
+///   devices with changing network conditions, such as laptops and mobile devices. Channels using
+///   this backend can expose those tools.
+/// - Network.framework runs the networking stack in user space, reducing system call overhead and
+///   improving network stack safety and security.
+/// - The system receives clearer information about your app's networking needs, letting mobile
+///   devices adjust radio configuration and behavior across available interfaces.
 ///
-/// In general, when building applications whose primary purpose is to be deployed on Darwin
-/// platforms, the ``NIOTSEventLoopGroup`` should be preferred over the
-/// `MultiThreadedEventLoopGroup`. In particular, on iOS, the ``NIOTSEventLoopGroup`` is the
-/// preferred networking backend.
+/// When building apps primarily for Apple platforms, prefer ``NIOTSEventLoopGroup`` over
+/// `MultiThreadedEventLoopGroup`. On iOS in particular, ``NIOTSEventLoopGroup`` is the preferred
+/// networking backend.
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 public final class NIOTSEventLoopGroup: EventLoopGroup {
     private let index = ManagedAtomic(0)
@@ -56,11 +49,11 @@ public final class NIOTSEventLoopGroup: EventLoopGroup {
         self.canBeShutDown = canBeShutDown
     }
 
-    /// Construct a ``NIOTSEventLoopGroup`` with a specified number of loops and QoS.
+    /// Creates an event loop group with the specified number of loops and default quality of service.
     ///
-    /// - parameters:
-    ///     - loopCount: The number of independent loops to use. Defaults to `1`.
-    ///     - defaultQoS: The default QoS for tasks enqueued on this loop. Defaults to `.default`.
+    /// - Parameters:
+    ///   - loopCount: The number of independent loops to use. Defaults to `1`.
+    ///   - defaultQoS: The default QoS for tasks enqueued on this loop. Defaults to `.default`.
     public convenience init(loopCount: Int = 1, defaultQoS: DispatchQoS = .default) {
         self.init(loopCount: loopCount, defaultQoS: defaultQoS, canBeShutDown: true)
     }
@@ -81,7 +74,7 @@ public final class NIOTSEventLoopGroup: EventLoopGroup {
         self.eventLoops[abs(index.loadThenWrappingIncrement(ordering: .relaxed) % self.eventLoops.count)]
     }
 
-    /// Shuts down all of the event loops, rendering them unable to perform further work.
+    /// Shuts down all event loops so they no longer perform work.
     @preconcurrency
     public func shutdownGracefully(queue: DispatchQueue, _ callback: @escaping @Sendable (Error?) -> Void) {
         guard self.canBeShutDown else {
@@ -113,31 +106,37 @@ public final class NIOTSEventLoopGroup: EventLoopGroup {
     }
 }
 
-/// A TLS provider to bootstrap TLS-enabled connections with `NIOClientTCPBootstrap`.
+/// A TLS provider that bootstraps TLS connections with a client TCP bootstrap.
+///
+/// Pass an instance of ``NIOTSClientTLSProvider`` to `NIOClientTCPBootstrap` to configure TLS
+/// using `NWProtocolTLS.Options`.
 ///
 /// Example:
 ///
-///     // Creating the "universal bootstrap" with the `NIOTSClientTLSProvider`.
-///     let tlsProvider = NIOTSClientTLSProvider()
-///     let bootstrap = NIOClientTCPBootstrap(NIOTSConnectionBootstrap(group: group), tls: tlsProvider)
+/// ```swift
+/// // Create the “universal bootstrap” with `NIOTSClientTLSProvider`.
+/// let tlsProvider = NIOTSClientTLSProvider()
+/// let bootstrap = NIOClientTCPBootstrap(NIOTSConnectionBootstrap(group: group), tls: tlsProvider)
 ///
-///     // Bootstrapping a connection using the "universal bootstrapping mechanism"
-///     let connection = bootstrap.enableTLS()
-///                          .connect(host: "example.com", port: 443)
-///                          .wait()
+/// // Bootstrap a connection using the “universal bootstrapping mechanism”.
+/// let connection = bootstrap.enableTLS()
+///                      .connect(host: "example.com", port: 443)
+///                      .wait()
+/// ```
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 public struct NIOTSClientTLSProvider: NIOClientTLSProvider {
     public typealias Bootstrap = NIOTSConnectionBootstrap
 
     let tlsOptions: NWProtocolTLS.Options
 
-    /// Construct the TLS provider.
+    /// Creates a TLS provider with the specified TLS options.
     public init(tlsOptions: NWProtocolTLS.Options = NWProtocolTLS.Options()) {
         self.tlsOptions = tlsOptions
     }
 
-    /// Enable TLS on the bootstrap. This is not a function you will typically call as a user, it is called by
-    /// `NIOClientTCPBootstrap`.
+    /// Enables TLS on the specified bootstrap.
+    ///
+    /// You don't typically call this method directly; `NIOClientTCPBootstrap` calls it.
     public func enableTLS(_ bootstrap: NIOTSConnectionBootstrap) -> NIOTSConnectionBootstrap {
         bootstrap.tlsOptions(self.tlsOptions)
     }

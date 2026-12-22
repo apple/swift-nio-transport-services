@@ -21,17 +21,17 @@ import Dispatch
 import Network
 import Atomics
 
-/// An object that conforms to this protocol represents the substate of a channel in the
-/// active state. This can be used to provide more fine-grained tracking of states
-/// within the active state of a channel. Example uses include for tracking TCP half-closure
-/// state in a TCP stream channel.
+/// A substate of a channel in the active state.
+///
+/// Conforming types track finer-grained states while a channel is active --- for example, TCP
+/// half-closure states in a TCP stream channel.
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 internal protocol ActiveChannelSubstate {
-    /// Create the substate in its default initial state.
+    /// Creates the substate in its default initial state.
     init()
 }
 
-/// A state machine enum that tracks the state of the connection channel.
+/// A state machine that tracks the lifecycle state of a connection channel.
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 internal enum ChannelState<ActiveSubstate: ActiveChannelSubstate> {
     case idle
@@ -40,9 +40,10 @@ internal enum ChannelState<ActiveSubstate: ActiveChannelSubstate> {
     case active(ActiveSubstate)
     case inactive
 
-    /// Unlike every other one of these methods, this one has a side-effect. This is because
-    /// it's impossible to correctly be in the reigstered state without verifying that
-    /// registration has occurred.
+    /// Registers the channel on the event loop and transitions to the registered state.
+    ///
+    /// Unlike the other state-transition methods, this method has a side effect because a channel
+    /// can't enter the registered state without verifying that registration succeeded.
     mutating func register(eventLoop: NIOTSEventLoop, channel: Channel) throws {
         guard case .idle = self else {
             throw NIOTSErrors.InvalidChannelStateTransition()
@@ -80,19 +81,17 @@ internal enum ChannelState<ActiveSubstate: ActiveChannelSubstate> {
     }
 }
 
-/// The kinds of activation that a channel may support.
+/// The activation modes that a channel can support.
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 internal enum ActivationType {
     case connect
     case bind
 }
 
-/// A protocol for `Channel` implementations with a simple Network.framework
-/// state management layer.
+/// A protocol for channels with a Network.framework state management layer.
 ///
-/// This protocol provides default hooks for managing state appropriately for a
-/// given channel. It also provides some default implementations of `Channel` methods
-/// for simple behaviours.
+/// This protocol provides default hooks for managing `Channel` state and default implementations
+/// of `Channel` methods for common behaviors.
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 internal protocol StateManagedChannel: Channel, ChannelCore {
     associatedtype ActiveSubstate: ActiveChannelSubstate
@@ -126,13 +125,14 @@ extension StateManagedChannel {
         self.tsEventLoop
     }
 
-    /// Whether this channel is currently active.
+    /// A Boolean value that indicates whether this channel is active.
     public var isActive: Bool {
         self.isActive0.load(ordering: .relaxed)
     }
 
-    /// Whether this channel is currently closed. This is not necessary for the public
-    /// API, it's just a convenient helper.
+    /// A Boolean value that indicates whether this channel is closed.
+    ///
+    /// This internal helper isn't part of the public API.
     internal var closed: Bool {
         switch self.state {
         case .inactive:
@@ -249,8 +249,10 @@ extension StateManagedChannel {
         self.readIfNeeded0()
     }
 
-    /// A helper to handle the fact that activation is mostly common across connect and bind, and that both are
-    /// not supported by a single channel type.
+    /// Activates the channel with the specified mode and endpoint.
+    ///
+    /// Activation logic is shared across `connect` and `bind`, while each channel type supports
+    /// only one activation mode.
     private func activateWithType(type: ActivationType, to endpoint: NWEndpoint, promise: EventLoopPromise<Void>?) {
         guard type == self.supportedActivationType else {
             promise?.fail(ChannelError.operationUnsupported)

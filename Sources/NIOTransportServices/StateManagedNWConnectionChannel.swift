@@ -32,10 +32,10 @@ protocol NWConnectionSubstate: ActiveChannelSubstate {
 internal typealias PendingWrite = (data: ByteBuffer, promise: EventLoopPromise<Void>?)
 
 protocol NWOptionsProtocol {
-    /// Apply a given channel `SocketOption` to this protocol options state.
+    /// Applies a socket option to this protocol options state.
     func applyChannelOption(option: ChannelOptions.Types.SocketOption, value: SocketOptionValue) throws
 
-    /// Obtain the given `SocketOption` value for this protocol options state.
+    /// Returns the value of the specified socket option for this protocol options state.
     func valueFor(socketOption option: ChannelOptions.Types.SocketOption) throws -> SocketOptionValue
 }
 
@@ -85,8 +85,10 @@ internal protocol StateManagedNWConnectionChannel: StateManagedChannel where Act
 
     var nwParametersConfigurator: (@Sendable (NWParameters) -> Void)? { get }
 
-    /// Indicates whether this connection channel carries datagrams (UDP) rather than a byte stream (TCP/TLS).
-    /// Defaults to `false` and is overridden by datagram-specific channel implementations.
+    /// A Boolean value that indicates whether this channel carries datagrams rather than a byte stream.
+    ///
+    /// Defaults to `false`. Datagram-specific (UDP) channel implementations override this property
+    /// to return `true`, while stream (TCP/TLS) channels keep `false`.
     var isDatagramChannel: Bool { get }
 
     func setChannelSpecificOption0<Option: ChannelOption>(option: Option, value: Option.Value) throws
@@ -120,7 +122,7 @@ extension StateManagedNWConnectionChannel {
         }
     }
 
-    /// Whether this channel is currently writable.
+    /// A Boolean value that indicates whether this channel is writable.
     public var isWritable: Bool {
         self._backpressureManager.writable.load(ordering: .relaxed)
     }
@@ -175,7 +177,7 @@ extension StateManagedNWConnectionChannel {
         let data = self.unwrapData(data, as: ByteBuffer.self)
         self.pendingWrites.append((data, promise))
 
-        /// This may cause our writability state to change.
+        /// Queuing bytes can change the channel's writability state.
         if self._backpressureManager.writabilityChanges(whenQueueingBytes: data.readableBytes) {
             self.pipeline.fireChannelWritabilityChanged()
         }
@@ -254,10 +256,10 @@ extension StateManagedNWConnectionChannel {
         connection.start(queue: self.connectionQueue)
     }
 
-    /// Perform a read from the network.
+    /// Requests a read from the network.
     ///
-    /// This method has a slightly strange semantic, because we do not allow multiple reads at once. As a result, this
-    /// is a *request* to read, and if there is a read already being processed then this method will do nothing.
+    /// Because the channel doesn't allow multiple concurrent reads, this method acts as a
+    /// *request* to read and does nothing when a read is already in progress.
     public func read0() {
         guard self._inboundStreamOpen && !self.outstandingRead else {
             return
@@ -366,14 +368,16 @@ extension StateManagedNWConnectionChannel {
         return
     }
 
-    /// A function that will trigger a socket read if necessary.
+    /// Triggers a socket read if necessary.
     internal func readIfNeeded0() {
         if self.options.autoRead {
             self.pipeline.read()
         }
     }
 
-    /// Called by the underlying `NWConnection` when its internal state has changed.
+    /// Handles internal state changes reported by the underlying network connection.
+    ///
+    /// The underlying `NWConnection` calls this method when its state changes.
     private func stateUpdateHandler(newState: NWConnection.State) {
         switch newState {
         case .setup:
@@ -416,12 +420,13 @@ extension StateManagedNWConnectionChannel {
         }
     }
 
-    /// Called by the underlying `NWConnection` when a network receive has completed.
+    /// Handles a completed network receive from the underlying connection.
     ///
-    /// The state matrix here is large. If `content` is non-nil, some data was received: we need to send it down the pipeline
-    /// and call channelReadComplete. This may be nil, in which case we expect either `isComplete` to be `true` or `error`
-    /// to be non-nil. `isComplete` indicates half-closure on the read side of a connection. `error` is set if the receive
-    /// did not complete due to an error, though there may still be some data.
+    /// The underlying `NWConnection` calls this method when a receive completes. If `content` is
+    /// non-nil, the channel sends the received data through the pipeline and calls
+    /// `fireChannelReadComplete`. If `content` is `nil`, either `isComplete` is `true` (indicating
+    /// read-side half-closure on stream channels) or `error` is non-nil (indicating the receive
+    /// failed, though `content` can still carry data alongside an error).
     private func dataReceivedHandler(
         content: Data?,
         context: NWConnection.ContentContext?,
@@ -466,9 +471,10 @@ extension StateManagedNWConnectionChannel {
         self.readIfNeeded0()
     }
 
-    /// Called by the underlying `NWConnection` when a better path for this connection is available.
+    /// Notifies the channel pipeline when the underlying connection reports a better path change.
     ///
-    /// Notifies the channel pipeline of the new option.
+    /// The underlying `NWConnection` calls this method when a better path becomes available or
+    /// unavailable.
     private func betterPathHandler(available: Bool) {
         if available {
             self.pipeline.fireUserInboundEventTriggered(NIOTSNetworkEvents.BetterPathAvailable())
@@ -477,24 +483,24 @@ extension StateManagedNWConnectionChannel {
         }
     }
 
-    /// Called by the underlying `NWConnection` when a path becomes viable or non-viable
+    /// Notifies the channel pipeline when the underlying connection's viability changes.
     ///
-    /// Notifies the channel pipeline of the new viability.
+    /// The underlying `NWConnection` calls this method when a path becomes viable or nonviable.
     private func viabilityUpdateHandler(_ isViable: Bool) {
         self.pipeline.fireUserInboundEventTriggered(NIOTSNetworkEvents.ViabilityUpdate(isViable: isViable))
     }
 
-    /// Called by the underlying `NWConnection` when this connection changes its network path.
+    /// Notifies the channel pipeline when the underlying connection switches network paths.
     ///
-    /// Notifies the channel pipeline of the new path.
+    /// The underlying `NWConnection` calls this method when the connection changes its `NWPath`.
     private func pathChangedHandler(newPath path: NWPath) {
         self.pipeline.fireUserInboundEventTriggered(NIOTSNetworkEvents.PathChanged(newPath: path))
     }
 
-    /// Handle a read EOF.
+    /// Handles an inbound end-of-file condition.
     ///
-    /// If the user has indicated they support half-closure, we will emit the standard half-closure
-    /// event. If they have not, we upgrade this to regular closure.
+    /// If the channel supports remote half-closure, it emits `ChannelEvent.inputClosed`.
+    /// Otherwise, it closes the channel with `ChannelError.eof`.
     private func didReadEOF() {
         if self.options.supportRemoteHalfClosure {
             // This is a half-closure, but the connection is still valid.
@@ -509,7 +515,8 @@ extension StateManagedNWConnectionChannel {
             self.close0(error: ChannelError.eof, mode: .all, promise: nil)
         }
     }
-    /// Make the channel active.
+
+    /// Transitions the channel to the active state after the connection completes.
     private func connectionComplete0() {
         let promise = self.connectPromise
         self.connectPromise = nil
@@ -540,8 +547,9 @@ extension StateManagedNWConnectionChannel {
         }
     }
 
-    /// Drop all outstanding writes. Must only be called in the inactive
-    /// state.
+    /// Drops all outstanding writes.
+    ///
+    /// Call this method only when the channel is inactive.
     private func dropOutstandingWrites(error: Error) {
         while self.pendingWrites.count > 0 {
             self.pendingWrites.removeFirst().promise?.fail(error)

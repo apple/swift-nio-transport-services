@@ -16,96 +16,105 @@
 import Network
 import NIOCore
 
-/// A tag protocol that can be used to cover all network events emitted by `NIOTransportServices`.
+/// A marker protocol for network events that NIO Transport Services emits.
 ///
-/// Users are strongly encouraged not to conform their own types to this protocol.
+/// Don't conform your own types to this protocol.
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 public protocol NIOTSNetworkEvent: Equatable, _NIOPreconcurrencySendable {}
 
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 public enum NIOTSNetworkEvents: Sendable {
-    /// ``BetterPathAvailable`` is fired whenever the OS has informed NIO that there is a better
-    /// path available to the endpoint that this `Channel` is currently connected to,
-    /// e.g. the current connection is using an expensive cellular connection and
-    /// a cheaper WiFi connection has become available.
+    /// An event indicating that a better network path is available to the remote endpoint.
     ///
-    /// If you can handle this event, you should make a new connection attempt, and then
-    /// transfer your work to that connection before closing this one.
+    /// NIO fires this event when the system reports a better path to the endpoint that a `Channel`
+    /// connects to --- for example, when the connection uses an expensive cellular link and a
+    /// cheaper Wi-Fi connection becomes available.
+    ///
+    /// When you handle this event, open a new connection and move your work to it before closing
+    /// the original connection.
     public struct BetterPathAvailable: NIOTSNetworkEvent {
-        /// Create a new ``NIOTSNetworkEvents/BetterPathAvailable`` event.
+        /// Creates a better-path-available event.
         public init() {}
     }
 
-    /// ``BetterPathUnavailable`` is fired when the OS has informed NIO that no better path to the
-    /// to the remote endpoint than the one currently being used by this `Channel` is
-    /// currently available.
+    /// An event indicating that no better network path is available to the remote endpoint.
+    ///
+    /// NIO fires this event when the system reports that no better path exists than the one the
+    /// `Channel` uses.
     public struct BetterPathUnavailable: NIOTSNetworkEvent {
-        /// Create a new ``NIOTSNetworkEvents/BetterPathUnavailable`` event.
+        /// Creates a better-path-unavailable event.
         public init() {}
     }
 
-    /// ``ViabilityUpdate`` is triggered when the OS informs NIO that communication
-    /// with the remote endpoint is possible, indicating that the connection is viable.
+    /// An event indicating that a connection's viability changed.
+    ///
+    /// NIO fires this event when the system reports whether communication with the remote endpoint
+    /// is possible.
     public struct ViabilityUpdate: NIOTSNetworkEvent {
 
-        /// The current viability for the connection
+        /// A Boolean value that indicates whether the connection is viable.
         public var isViable: Bool
 
-        /// Create a new ``NIOTSNetworkEvents/ViabilityUpdate`` event.
+        /// Creates a viability update event.
         public init(isViable: Bool) {
             self.isViable = isViable
         }
     }
 
-    /// ``PathChanged`` is fired whenever the OS has informed NIO that a new path is in use
-    /// for this `Channel`.
+    /// An event indicating that a channel switched to a different network path.
+    ///
+    /// NIO fires this event when the system reports that a `Channel` is using a new `NWPath`.
     public struct PathChanged: NIOTSNetworkEvent {
-        /// The new path for this `Channel`.
+        /// The network path that the channel now uses.
         public let newPath: NWPath
 
-        /// Create a new ``NIOTSNetworkEvents/PathChanged`` event.
+        /// Creates a path-changed event with the specified network path.
         public init(newPath: NWPath) {
             self.newPath = newPath
         }
     }
 
-    /// ``ConnectToNWEndpoint`` is fired as an outbound event when NIO would like to ask Network.framework
-    /// to handle the connection logic (e.g. its own DNS resolution and happy eyeballs racing).
+    /// An outbound event requesting that Network.framework connect to a network endpoint.
+    ///
+    /// NIO fires this outbound event to ask Network.framework to handle connection logic for an
+    /// `NWEndpoint`, such as DNS resolution and Happy Eyeballs racing.
     public struct ConnectToNWEndpoint: NIOTSNetworkEvent {
-        /// The endpoint to which we want to connect.
+        /// The network endpoint to connect to.
         public let endpoint: NWEndpoint
 
-        /// Create a new ``NIOTSNetworkEvents/ConnectToNWEndpoint`` event.
+        /// Creates a connect-to-endpoint event for the specified network endpoint.
         public init(endpoint: NWEndpoint) {
             self.endpoint = endpoint
         }
     }
 
-    /// ``BindToNWEndpoint`` is fired as an outbound event when NIO would like to ask Network.framework
-    /// to handle the binding logic (e.g. its own support for bonjour and interface selection).
+    /// An outbound event requesting that Network.framework bind to a network endpoint.
+    ///
+    /// NIO fires this outbound event to ask Network.framework to handle binding logic for an
+    /// `NWEndpoint`, such as Bonjour support and interface selection.
     public struct BindToNWEndpoint: NIOTSNetworkEvent {
-        /// The endpoint to which we want to bind.
+        /// The network endpoint to bind to.
         public let endpoint: NWEndpoint
 
-        /// Create a new ``NIOTSNetworkEvents/BindToNWEndpoint`` event.
+        /// Creates a bind-to-endpoint event for the specified network endpoint.
         public init(endpoint: NWEndpoint) {
             self.endpoint = endpoint
         }
     }
 
-    /// ``WaitingForConnectivity`` is fired when when the OS has informed NIO that it cannot immediately connect
-    /// to the remote endpoint, but that it is possible that changes in network conditions may
-    /// allow connection in future. This can occur in cases where the route is not currently
-    /// satisfiable (e.g. because airplane mode is on, or because the app is forbidden from using cellular)
-    /// but where a change in network state may allow the connection.
+    /// An event indicating that the system can't connect yet and is waiting for network changes.
+    ///
+    /// NIO fires this event when the system reports that it can't immediately connect to the
+    /// remote endpoint, but a change in network conditions might allow the connection later ---
+    /// for example, when Airplane Mode is on or the app can't use cellular data.
     public struct WaitingForConnectivity: NIOTSNetworkEvent {
-        /// The reason the connection couldn't be established at this time.
+        /// The transient error explaining why the connection couldn't start.
         ///
-        /// Note that these reasons are _not fatal_: applications are strongly advised not to treat them
-        /// as fatal, and instead to use them as information to inform UI decisions.
+        /// This `NWError` isn't fatal. Don't treat it as a fatal failure; instead, use it to
+        /// inform UI decisions.
         public var transientError: NWError
 
-        /// Create a new ``NIOTSNetworkEvents/WaitingForConnectivity`` event.
+        /// Creates a waiting-for-connectivity event with the specified transient error.
         public init(transientError: NWError) {
             self.transientError = transientError
         }

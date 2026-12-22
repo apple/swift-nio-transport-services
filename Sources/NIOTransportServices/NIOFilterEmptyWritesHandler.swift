@@ -14,9 +14,10 @@
 
 import NIOCore
 
-/// A `ChannelHandler` that checks for outbound writes of zero length, which are then dropped. This is
-/// due to a bug in `Network Framework`, where zero byte TCP writes lead to stalled connections.
-/// Write promises are confirmed in the correct order.
+/// A channel handler that drops zero-length outbound writes while preserving write promise ordering.
+///
+/// This `ChannelHandler` works around a bug in Network.framework where zero-byte TCP writes stall
+/// connections. It drops empty writes and completes their write promises in the original order.
 public final class NIOFilterEmptyWritesHandler: ChannelDuplexHandler {
     public typealias InboundIn = ByteBuffer
     public typealias InboundOut = ByteBuffer

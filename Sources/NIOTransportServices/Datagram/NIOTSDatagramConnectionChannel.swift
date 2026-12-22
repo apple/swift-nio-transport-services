@@ -43,21 +43,21 @@ internal final class NIOTSDatagramConnectionChannel: StateManagedNWConnectionCha
         }
     }
 
-    /// The kinds of channel activation this channel supports
+    /// The channel activation type that this channel supports.
     internal let supportedActivationType: ActivationType = .connect
 
-    /// The `ByteBufferAllocator` for this `Channel`.
+    /// The byte buffer allocator for this channel.
     public let allocator = ByteBufferAllocator()
 
-    /// An `EventLoopFuture` that will complete when this channel is finally closed.
+    /// A future that completes when this channel closes.
     public var closeFuture: EventLoopFuture<Void> {
         self.closePromise.futureResult
     }
 
-    /// The parent `Channel` for this one, if any.
+    /// The parent channel for this channel, if any.
     public let parent: Channel?
 
-    /// The `EventLoop` this `Channel` belongs to.
+    /// The event loop this channel belongs to.
     internal let tsEventLoop: NIOTSEventLoop
 
     // This is really a constant (set in .init) but needs `self` to be constructed and therefore a `var`.
@@ -66,20 +66,21 @@ internal final class NIOTSDatagramConnectionChannel: StateManagedNWConnectionCha
 
     internal let closePromise: EventLoopPromise<Void>
 
-    /// The underlying `NWConnection` that this `Channel` wraps. This is only non-nil
-    /// after the initial connection attempt has been made.
+    /// The underlying network connection that this channel wraps.
+    ///
+    /// This `NWConnection` is non-nil only after the initial connection attempt starts.
     internal var connection: NWConnection?
 
-    /// The minimum length of data to receive from this connection, until the content is complete.
+    /// The minimum length of data to receive from this connection until the content is complete.
     internal var minimumIncompleteReceiveLength: Int
 
     /// The maximum length of data to receive from this connection in a single completion.
     internal var maximumReceiveLength: Int
 
-    /// The `DispatchQueue` that socket events for this connection will be dispatched onto.
+    /// The Dispatch queue that receives socket events for this connection.
     internal let connectionQueue: DispatchQueue
 
-    /// An `EventLoopPromise` that will be succeeded or failed when a connection attempt succeeds or fails.
+    /// A promise that succeeds or fails when a connection attempt completes.
     internal var connectPromise: EventLoopPromise<Void>?
 
     /// The UDP options for this connection.
@@ -93,32 +94,33 @@ internal final class NIOTSDatagramConnectionChannel: StateManagedNWConnectionCha
     /// The state of this connection channel.
     internal var state: ChannelState<ActiveSubstate> = .idle
 
-    /// The active state, used for safely reporting the channel state across threads.
+    /// The active state, used to safely report channel state across threads.
     internal var isActive0 = ManagedAtomic(false)
 
-    /// Whether a call to NWConnection.receive has been made, but the completion
-    /// handler has not yet been invoked.
+    /// A Boolean value that indicates whether a receive call is in flight without its completion handler having run.
     internal var outstandingRead: Bool = false
 
     /// The options for this channel.
     internal var options = TransportServicesChannelOptions()
 
-    /// Any pending writes that have yet to be delivered to the network stack.
+    /// Pending writes waiting for delivery to the network stack.
     internal var pendingWrites = CircularBuffer<PendingWrite>(initialCapacity: 8)
 
-    /// An object to keep track of pending writes and manage our backpressure signaling.
+    /// The backpressure manager that tracks pending writes and writability signaling.
     internal var _backpressureManager = BackpressureManager()
 
-    /// The value of SO_REUSEADDR.
+    /// The value of `SO_REUSEADDR`.
     internal var reuseAddress = false
 
-    /// The value of SO_REUSEPORT.
+    /// The value of `SO_REUSEPORT`.
     internal var reusePort = false
 
-    /// Whether to use peer-to-peer connectivity when connecting to Bonjour services.
+    /// A Boolean value that indicates whether to use peer-to-peer connectivity when connecting to Bonjour services.
     internal var enablePeerToPeer = false
 
-    /// The cache of the local and remote socket addresses. Must be accessed using _addressCacheLock.
+    /// The cache of local and remote socket addresses.
+    ///
+    /// Access this property while holding `_addressCacheLock`.
     internal var _addressCache = AddressCache(local: nil, remote: nil)
 
     internal var addressCache: AddressCache {
@@ -134,7 +136,7 @@ internal final class NIOTSDatagramConnectionChannel: StateManagedNWConnectionCha
         }
     }
 
-    /// A lock that guards the _addressCache.
+    /// A lock that guards `_addressCache`.
     internal let _addressCacheLock = NIOLock()
 
     internal var allowLocalEndpointReuse = false
@@ -179,9 +181,9 @@ internal final class NIOTSDatagramConnectionChannel: StateManagedNWConnectionCha
         fatalError("option \(type(of: option)).\(option) not supported")
     }
 
-    /// Create a `NIOTSDatagramConnectionChannel` on a given `NIOTSEventLoop`.
+    /// Creates a datagram connection channel on the specified transport services event loop.
     ///
-    /// Note that `NIOTSDatagramConnectionChannel` objects cannot be created on arbitrary loops types.
+    /// You can't create `NIOTSDatagramConnectionChannel` instances on arbitrary `EventLoop` types.
     internal init(
         eventLoop: NIOTSEventLoop,
         parent: Channel? = nil,
@@ -206,7 +208,9 @@ internal final class NIOTSDatagramConnectionChannel: StateManagedNWConnectionCha
         self._pipeline = ChannelPipeline(channel: self)
     }
 
-    /// Create a `NIOTSDatagramConnectionChannel` with an already-established `NWConnection`.
+    /// Creates a datagram connection channel wrapping an existing network connection.
+    ///
+    /// Wraps an already-established `NWConnection` on the specified `NIOTSEventLoop`.
     internal convenience init(
         wrapping connection: NWConnection,
         on eventLoop: NIOTSEventLoop,
