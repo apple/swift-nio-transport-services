@@ -156,7 +156,7 @@ internal final class NIOTSConnectionChannel: StateManagedNWConnectionChannel {
     /// The maximum length of data to receive from this connection in a single completion.
     internal var maximumReceiveLength: Int
 
-    /// The Dispatch queue that receives socket events for this connection.
+    /// The dispatch queue that receives socket events for this connection.
     internal let connectionQueue: DispatchQueue
 
     /// A promise that succeeds or fails when a connection attempt completes.

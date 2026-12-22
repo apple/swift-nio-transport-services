@@ -226,7 +226,7 @@ internal final class NIOTSEventLoop: QoSEventLoop, @unchecked Sendable {
 
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 extension NIOTSEventLoop {
-    /// Creates a Dispatch queue for events on the specified channel.
+    /// Creates a dispatch queue for events on the specified channel.
     ///
     /// This `DispatchQueue` always runs on this `EventLoop`, so it's safe to use concurrently with
     /// the rest of the event loop.

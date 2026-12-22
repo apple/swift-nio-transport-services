@@ -17,10 +17,10 @@ import NIOCore
 import Dispatch
 import Network
 
-/// A bootstrap that creates and configures a channel for network clients.
+/// A bootstrap that creates and configures channels for network clients.
 ///
-/// Reuse a ``NIOTSConnectionBootstrap`` after configuring it by calling `connect` multiple times
-/// on the same instance. This ensures all your connections share the same `EventLoop` instances.
+/// Configure a ``NIOTSConnectionBootstrap`` once and reuse it by calling `connect` multiple times
+/// on the same instance. This ensures all your connections share the same event loops.
 ///
 /// Example:
 ///

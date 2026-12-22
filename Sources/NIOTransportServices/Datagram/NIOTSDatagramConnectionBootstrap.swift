@@ -20,11 +20,11 @@ import Network
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 public typealias NIOTSDatagramBootstrap = NIOTSDatagramConnectionBootstrap
 
-/// A bootstrap that creates and configures a UDP channel for network clients.
+/// A bootstrap that creates and configures UDP channels for network clients.
 ///
-/// Reuse a ``NIOTSDatagramConnectionBootstrap`` after configuring it by calling `connect` multiple
-/// times on the same instance. This ensures all your connections share the same `EventLoop`
-/// instances.
+/// Configure a ``NIOTSDatagramConnectionBootstrap`` once and reuse it by calling `connect`
+/// multiple times on the same instance. This ensures all your connections share the same event
+/// loops.
 ///
 /// Example:
 ///

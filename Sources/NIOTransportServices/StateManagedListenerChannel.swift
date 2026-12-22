@@ -72,7 +72,7 @@ internal class StateManagedListenerChannel<ChildChannel: StateManagedChannel>: S
     /// A closure that customizes this listener's network parameters.
     internal let nwParametersConfigurator: (@Sendable (NWParameters) -> Void)?
 
-    /// The Dispatch queue that receives socket events for this listener.
+    /// The dispatch queue that receives socket events for this listener.
     internal let connectionQueue: DispatchQueue
 
     /// A promise that succeeds or fails when a bind attempt completes.
