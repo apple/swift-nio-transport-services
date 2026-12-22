@@ -24,19 +24,18 @@ import Network
 import NIOCore
 import NIOConcurrencyHelpers
 
-/// An `EventLoop` that interacts with `DispatchQoS` to help schedule upcoming work.
+/// An event loop that uses Dispatch quality of service to schedule upcoming work.
 ///
-/// `EventLoop`s that implement ``QoSEventLoop`` can interact with `Dispatch` to propagate information
-/// about the QoS required for a specific task block. This allows tasks to be dispatched onto an
-/// event loop with a different priority than the majority of tasks on that loop.
+/// `EventLoop` types that conform to ``QoSEventLoop`` interact with Dispatch using `DispatchQoS` to
+/// propagate quality of service (QoS) information for a task block. This lets you dispatch tasks
+/// onto an event loop with a different priority than most tasks on that loop.
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 public protocol QoSEventLoop: EventLoop {
-    /// Submit a given task to be executed by the `EventLoop` at a given `qos`.
+    /// Submits a task for the event loop to run at the specified quality of service.
     @preconcurrency
     func execute(qos: DispatchQoS, _ task: @escaping @Sendable () -> Void)
 
-    /// Schedule a `task` that is executed by this `NIOTSEventLoop` after the given amount of time at the
-    /// given `qos`.
+    /// Schedules a task to run on this event loop at the specified quality of service after a delay.
     @preconcurrency
     func scheduleTask<T>(
         in time: TimeAmount,
@@ -45,13 +44,13 @@ public protocol QoSEventLoop: EventLoop {
     ) -> Scheduled<T>
 }
 
-/// The lifecycle state of a given event loop.
+/// The lifecycle state of an event loop.
 ///
-/// Event loops have the ability to be shut down, and not restarted. When a loop is active it will accept
-/// new registrations, and new scheduled work items. When a loop is shutting down it will no longer accept
-/// new registrations, but it will continue to accept new scheduled work items. When a loop is closed, it
-/// will accept neither new registrations nor new scheduled work items, but it will continue to process
-/// the queue until it has drained.
+/// You can shut down an event loop, but you can't restart it. When a loop is active, it accepts
+/// new registrations and new scheduled work items. When a loop is shutting down, it stops accepting
+/// new registrations but continues to accept new scheduled work items. When a loop is closed, it
+/// accepts neither new registrations nor new scheduled work items, but it continues to process the
+/// queue until the queue drains.
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 private enum LifecycleState {
     case active
@@ -69,40 +68,38 @@ internal final class NIOTSEventLoop: QoSEventLoop, @unchecked Sendable {
     private let defaultQoS: DispatchQoS
     private let canBeShutDownIndividually: Bool
 
-    /// All the channels registered to this event loop.
+    /// All channels registered to this event loop.
     ///
-    /// This array does two jobs. Firstly, it ensures that these channels stay alive for as long as
-    /// they are registered: they cannot leak. Secondly, it provides a notification mechanism for
-    /// this event loop to deliver them specific kinds of events: in particular, to request that
-    /// they quiesce or shut themselves down.
+    /// This dictionary serves two purposes: it keeps channels alive while they're registered so
+    /// they can't leak, and it lets this event loop deliver events to them, such as requests to
+    /// quiesce or shut down.
     private var registeredChannels: [ObjectIdentifier: Channel] = [:]
 
     /// The state of this event loop.
     private var state = LifecycleState.active
 
-    /// Whether this event loop is accepting new channels.
+    /// A Boolean value that indicates whether this event loop accepts new channels.
     private var open: Bool {
         self.state == .active
     }
 
-    /// Returns whether the currently executing code is on the event loop.
+    /// A Boolean value that indicates whether the running code is on this event loop.
     ///
-    /// Due to limitations in Dispatch's API, this check is pessimistic: there are circumstances where a perfect
-    /// implementation *could* return `true`, but this version will be unable to prove that and will return `false`.
-    /// If you need to write an assertion about being in the event loop that must be correct, use SwiftNIO 1.11 or
-    /// later and call `preconditionInEventLoop` and `assertInEventLoop`.
+    /// Because of limitations in Dispatch's API, this check is pessimistic: in some cases a
+    /// perfect implementation *could* return `true`, but this version can't prove it and returns
+    /// `false`. If you need an exact assertion that code is running on the event loop, use
+    /// SwiftNIO 1.11 or later and call `preconditionInEventLoop` or `assertInEventLoop`.
     ///
-    /// Further detail: The use of `DispatchQueue.sync(execute:)` to submit a block to a queue synchronously has the
-    /// effect of creating a state where the currently executing code is on two queues simultaneously - the one which
-    /// submitted the block, and the one on which the block runs. If another synchronous block is dispatched to a
-    /// third queue, that block is effectively running all three at once. Unfortunately, libdispatch maintains only
-    /// one "current" queue at a time as far as `DispatchQueue.getSpecific(key:)` is concerned, and it's always the
-    /// one actually executing code at the time. Therefore the queue belonging to the original event loop can't be
-    /// detected using its queue-specific data. No alternative API for the purpose exists (aside from assertions via
-    /// `dispatchPrecondition(condition:)`). Under these circumstances, `inEventLoop` will incorrectly be `false`,
-    /// even though the current code _is_ actually on the loop's queue. The only way to avoid this is to ensure no
-    /// callers ever use synchronous dispatch (which is impossible to enforce), or to hope that a future version of
-    /// libdispatch will provide a solution.
+    /// Calling `DispatchQueue.sync(execute:)` to submit a block synchronously puts the running
+    /// code on two queues at once — the queue that submitted the block and the queue where the
+    /// block runs. Dispatching another synchronous block to a third queue puts it on all three at
+    /// once. Because libdispatch tracks only one “current” queue at a time in
+    /// `DispatchQueue.getSpecific(key:)` (the queue actively running code), you can't detect the
+    /// original event loop's queue through queue-specific data, and no alternative API exists
+    /// outside assertions with `dispatchPrecondition(condition:)`. In these situations,
+    /// `inEventLoop` returns `false` even though the code _is_ on the loop's queue. Avoiding this
+    /// requires either ensuring no caller uses synchronous dispatch (which you can't enforce) or a
+    /// future libdispatch API.
     public var inEventLoop: Bool {
         DispatchQueue.getSpecific(key: self.inQueueKey) == self.loopID
     }
@@ -229,10 +226,10 @@ internal final class NIOTSEventLoop: QoSEventLoop, @unchecked Sendable {
 
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 extension NIOTSEventLoop {
-    /// Create a `DispatchQueue` to use for events on a given `Channel`.
+    /// Creates a dispatch queue for events on the specified channel.
     ///
-    /// This `DispatchQueue` will be guaranteed to execute on this `EventLoop`, and
-    /// so is safe to use concurrently with the rest of the event loop.
+    /// This `DispatchQueue` always runs on this `EventLoop`, so it's safe to use concurrently with
+    /// the rest of the event loop.
     internal func channelQueue(label: String, qos: DispatchQoS? = nil) -> DispatchQueue {
         // If a QoS override is not requested, use the default.
         let qos = qos ?? self.defaultQoS
@@ -281,7 +278,7 @@ extension NIOTSEventLoop {
 
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 extension NIOTSEventLoop {
-    /// Record a given channel with this event loop.
+    /// Records the specified channel with this event loop.
     internal func register(_ channel: Channel) throws {
         guard self.open else {
             throw EventLoopError.shutdown

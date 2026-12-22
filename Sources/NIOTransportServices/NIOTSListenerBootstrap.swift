@@ -17,7 +17,7 @@ import NIOCore
 import Dispatch
 import Network
 
-/// A ``NIOTSListenerBootstrap`` is an easy way to bootstrap a listener channel when creating network servers.
+/// A bootstrap that creates and configures a listener channel for network servers.
 ///
 /// Example:
 ///
@@ -27,31 +27,32 @@ import Network
 ///         try! group.syncShutdownGracefully()
 ///     }
 ///     let bootstrap = NIOTSListenerBootstrap(group: group)
-///         // Specify backlog and enable SO_REUSEADDR for the server itself
+///         // Specify backlog and enable SO_REUSEADDR for the server itself.
 ///         .serverChannelOption(ChannelOptions.backlog, value: 256)
 ///         .serverChannelOption(ChannelOptions.socketOption(.reuseaddr), value: 1)
 ///
-///         // Set the handlers that are applied to the accepted child `Channel`s.
+///         // Set the handlers that apply to accepted child `Channel` instances.
 ///         .childChannelInitializer { channel in
-///             // Ensure we don't read faster then we can write by adding the BackPressureHandler into the pipeline.
+///             // Prevent reading faster than writing by adding BackPressureHandler to the pipeline.
 ///             channel.pipeline.addHandler(BackPressureHandler()).flatMap { () in
-///                 // make sure to instantiate your `ChannelHandlers` inside of
-///                 // the closure as it will be invoked once per connection.
+///                 // Instantiate your `ChannelHandler` types inside the closure
+///                 // because the server invokes it once per connection.
 ///                 channel.pipeline.addHandler(MyChannelHandler())
 ///             }
 ///         }
 ///     let channel = try! bootstrap.bind(host: host, port: port).wait()
-///     /* the server will now be accepting connections */
+///     // The server now accepts connections.
 ///
-///     try! channel.closeFuture.wait() // wait forever as we never close the Channel
+///     try! channel.closeFuture.wait() // Wait indefinitely because the channel never closes.
 /// ```
 ///
-/// The `EventLoopFuture` returned by `bind` will fire with a channel. This is the channel that owns the listening socket. Each
-/// time it accepts a new connection it will fire a new child channel for the new connection through the `ChannelPipeline` via
-/// `fireChannelRead`: as a result, the listening channel operates on `Channel`s as inbound messages. Outbound messages are
-/// not supported on these listening channels, which means that each write attempt will fail.
+/// The `EventLoopFuture` that `bind` returns fires with the channel that owns the listening
+/// socket. Each time it accepts a new connection, it fires a new child channel for that connection
+/// through the `ChannelPipeline` using `fireChannelRead`. As a result, the listening channel
+/// operates on `Channel` instances as inbound messages. Listening channels don't support outbound
+/// messages, so every write attempt fails.
 ///
-/// Accepted channels operate on `ByteBuffer` as inbound data, and `IOData` as outbound data.
+/// Accepted channels operate on `ByteBuffer` as inbound data and `IOData` as outbound data.
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 public final class NIOTSListenerBootstrap {
     private let group: EventLoopGroup
@@ -70,44 +71,44 @@ public final class NIOTSListenerBootstrap {
     private var nwParametersConfigurator: (@Sendable (NWParameters) -> Void)?
     private var childNWParametersConfigurator: (@Sendable (NWParameters) -> Void)?
 
-    /// Create a ``NIOTSListenerBootstrap`` for the `EventLoopGroup` `group`.
+    /// Creates a listener bootstrap for the specified event loop group.
     ///
-    /// This initializer only exists to be more in-line with the NIO core bootstraps, in that they
-    /// may be constructed with an `EventLoopGroup` and by extension an `EventLoop`. As such an
-    /// existing `NIOTSEventLoop` may be used to initialize this bootstrap. Where possible the
-    /// initializers accepting ``NIOTSEventLoopGroup`` should be used instead to avoid the wrong
-    /// type being used.
+    /// This initializer matches the NIO core bootstraps, which you can construct with an
+    /// `EventLoopGroup` or an `EventLoop`, including an existing `NIOTSEventLoop`. When possible,
+    /// use the initializers that accept ``NIOTSEventLoopGroup`` instead to avoid passing an
+    /// incompatible type.
     ///
-    /// > Note: The "real" solution is described in https://github.com/apple/swift-nio/issues/674.
+    /// > Note: For background on the long-term solution, see
+    /// > https://github.com/apple/swift-nio/issues/674.
     ///
-    /// - parameters:
-    ///     - group: The `EventLoopGroup` to use for the listening channel.
+    /// - Parameters:
+    ///   - group: The `EventLoopGroup` to use for the listening channel.
     public convenience init(group: EventLoopGroup) {
         self.init(group: group, childGroup: group)
     }
 
-    /// Create a ``NIOTSListenerBootstrap`` for the ``NIOTSEventLoopGroup`` `group`.
+    /// Creates a listener bootstrap for the specified transport services event loop group.
     ///
-    /// - parameters:
-    ///     - group: The ``NIOTSEventLoopGroup`` to use for the listening channel.
+    /// - Parameters:
+    ///   - group: The ``NIOTSEventLoopGroup`` to use for the listening channel.
     public convenience init(group: NIOTSEventLoopGroup) {
         self.init(group: group as EventLoopGroup)
     }
 
-    /// Create a ``NIOTSListenerBootstrap``.
+    /// Creates a listener bootstrap with separate event loop groups for listening and child channels.
     ///
-    /// This initializer only exists to be more in-line with the NIO core bootstraps, in that they
-    /// may be constructed with an `EventLoopGroup` and by extension an `EventLoop`. As such an
-    /// existing `NIOTSEventLoop` may be used to initialize this bootstrap. Where possible the
-    /// initializers accepting ``NIOTSEventLoopGroup`` should be used instead to avoid the wrong
-    /// type being used.
+    /// This initializer matches the NIO core bootstraps, which you can construct with an
+    /// `EventLoopGroup` or an `EventLoop`, including an existing `NIOTSEventLoop`. When possible,
+    /// use the initializers that accept ``NIOTSEventLoopGroup`` instead to avoid passing an
+    /// incompatible type.
     ///
-    /// > Note: The "real" solution is described in https://github.com/apple/swift-nio/issues/674.
+    /// > Note: For background on the long-term solution, see
+    /// > https://github.com/apple/swift-nio/issues/674.
     ///
-    /// - parameters:
-    ///     - group: The `EventLoopGroup` to use for the `bind` of the listening channel
-    ///         and to accept new child channels with.
-    ///     - childGroup: The `EventLoopGroup` to run the accepted child channels on.
+    /// - Parameters:
+    ///   - group: The `EventLoopGroup` to use for binding the listening channel
+    ///     and accepting new child channels.
+    ///   - childGroup: The `EventLoopGroup` to run accepted child channels on.
     public convenience init(group: EventLoopGroup, childGroup: EventLoopGroup) {
         guard NIOTSBootstraps.isCompatible(group: group) && NIOTSBootstraps.isCompatible(group: childGroup) else {
             preconditionFailure(
@@ -120,13 +121,12 @@ public final class NIOTSListenerBootstrap {
         self.init(validatingGroup: group, childGroup: childGroup)!
     }
 
-    /// Create a ``NIOTSListenerBootstrap`` on the `EventLoopGroup` `group` which accepts `Channel`s on `childGroup`,
-    /// validating that the `EventLoopGroup`s are compatible with ``NIOTSListenerBootstrap``.
+    /// Creates a listener bootstrap after validating that the event loop groups are compatible.
     ///
-    /// - parameters:
-    ///     - group: The `EventLoopGroup` to use for the `bind` of the listening channel
-    ///         and to accept new child channels with.
-    ///     - childGroup: The `EventLoopGroup` to run the accepted child channels on.
+    /// - Parameters:
+    ///   - group: The `EventLoopGroup` to use for binding the listening channel
+    ///     and accepting new child channels.
+    ///   - childGroup: The `EventLoopGroup` to run accepted child channels on.
     public init?(validatingGroup group: EventLoopGroup, childGroup: EventLoopGroup? = nil) {
         let childGroup = childGroup ?? group
         guard NIOTSBootstraps.isCompatible(group: group) && NIOTSBootstraps.isCompatible(group: childGroup) else {
@@ -140,26 +140,27 @@ public final class NIOTSListenerBootstrap {
         self.childChannelOptions.append(key: ChannelOptions.socket(IPPROTO_TCP, TCP_NODELAY), value: 1)
     }
 
-    /// Create a ``NIOTSListenerBootstrap``.
+    /// Creates a listener bootstrap with separate transport services event loop groups.
     ///
-    /// - parameters:
-    ///     - group: The ``NIOTSEventLoopGroup`` to use for the `bind` of the listening channel
-    ///         and to accept new child channels with.
-    ///     - childGroup: The ``NIOTSEventLoopGroup`` to run the accepted child channels on.
+    /// - Parameters:
+    ///   - group: The ``NIOTSEventLoopGroup`` to use for binding the listening channel
+    ///     and accepting new child channels.
+    ///   - childGroup: The ``NIOTSEventLoopGroup`` to run accepted child channels on.
     public convenience init(group: NIOTSEventLoopGroup, childGroup: NIOTSEventLoopGroup) {
         self.init(group: group as EventLoopGroup, childGroup: childGroup as EventLoopGroup)
     }
 
-    /// Initialize the listening channel with `initializer`. The most common task in initializer is to add
-    /// `ChannelHandler`s to the `ChannelPipeline`.
+    /// Initializes the listening channel with the specified closure.
     ///
-    /// The listening channel uses the accepted child channels as inbound messages.
+    /// The most common task in the initializer is adding `ChannelHandler` instances to the
+    /// `ChannelPipeline`. The listening channel receives accepted child channels as inbound
+    /// messages.
     ///
-    /// > Note: To set the initializer for the accepted child channels, look at
-    ///     ``childChannelInitializer(_:)``.
+    /// > Note: To set the initializer for accepted child channels, use
+    /// > ``childChannelInitializer(_:)``.
     ///
-    /// - parameters:
-    ///     - initializer: A closure that initializes the provided `Channel`.
+    /// - Parameters:
+    ///   - initializer: A closure that initializes the provided `Channel`.
     @preconcurrency
     public func serverChannelInitializer(_ initializer: @escaping @Sendable (Channel) -> EventLoopFuture<Void>) -> Self
     {
@@ -167,37 +168,40 @@ public final class NIOTSListenerBootstrap {
         return self
     }
 
-    /// Initialize the accepted child channels with `initializer`. The most common task in initializer is to add
-    /// `ChannelHandler`s to the `ChannelPipeline`. Note that if the `initializer` fails then the error will be
-    /// fired in the *parent* channel.
+    /// Initializes accepted child channels with the specified closure.
     ///
-    /// The accepted `Channel` will operate on `ByteBuffer` as inbound and `IOData` as outbound messages.
+    /// The most common task in the initializer is adding `ChannelHandler` instances to the
+    /// `ChannelPipeline`. If `initializer` fails, the channel fires the error in the *parent*
+    /// channel.
     ///
-    /// - parameters:
-    ///     - initializer: A closure that initializes the provided `Channel`.
+    /// Accepted `Channel` instances operate on `ByteBuffer` as inbound data and `IOData` as
+    /// outbound data.
+    ///
+    /// - Parameters:
+    ///   - initializer: A closure that initializes the provided `Channel`.
     @preconcurrency
     public func childChannelInitializer(_ initializer: @escaping @Sendable (Channel) -> EventLoopFuture<Void>) -> Self {
         self.childChannelInit = initializer
         return self
     }
 
-    /// Specifies a `ChannelOption` to be applied to the listening channel.
+    /// Specifies a channel option to apply to the listening channel.
     ///
-    /// > Note: To specify options for the accepted child channels, look at ``childChannelOption(_:value:)``.
+    /// > Note: To specify options for accepted child channels, use ``childChannelOption(_:value:)``.
     ///
-    /// - parameters:
-    ///     - option: The option to be applied.
-    ///     - value: The value for the option.
+    /// - Parameters:
+    ///   - option: The `ChannelOption` to apply.
+    ///   - value: The value for the option.
     public func serverChannelOption<Option: ChannelOption>(_ option: Option, value: Option.Value) -> Self {
         self.serverChannelOptions.append(key: option, value: value)
         return self
     }
 
-    /// Specifies a `ChannelOption` to be applied to the accepted child channels.
+    /// Specifies a channel option to apply to accepted child channels.
     ///
-    /// - parameters:
-    ///     - option: The option to be applied.
-    ///     - value: The value for the option.
+    /// - Parameters:
+    ///   - option: The `ChannelOption` to apply.
+    ///   - value: The value for the option.
     public func childChannelOption<Option: ChannelOption>(_ option: Option, value: Option.Value) -> Self {
         self.childChannelOptions.append(key: option, value: value)
         return self
@@ -205,26 +209,24 @@ public final class NIOTSListenerBootstrap {
 
     /// Specifies a timeout to apply to a bind attempt.
     ///
-    /// - parameters:
-    ///     - timeout: The timeout that will apply to the bind attempt.
+    /// - Parameters:
+    ///   - timeout: The timeout that applies to the bind attempt.
     public func bindTimeout(_ timeout: TimeAmount) -> Self {
         self.bindTimeout = timeout
         return self
     }
 
-    /// Specifies a QoS to use for the server channel, instead of the default QoS for the
-    /// event loop.
+    /// Specifies a quality of service for the server channel instead of the event loop default.
     ///
-    /// This allows unusually high or low priority workloads to be appropriately scheduled.
+    /// Use this method to schedule high-priority or low-priority workloads.
     public func serverQoS(_ qos: DispatchQoS) -> Self {
         self.serverQoS = qos
         return self
     }
 
-    /// Specifies a QoS to use for the child connections created from the server channel,
-    /// instead of the default QoS for the event loop.
+    /// Specifies a quality of service for child connections instead of the event loop default.
     ///
-    /// This allows unusually high or low priority workloads to be appropriately scheduled.
+    /// Use this method to schedule high-priority or low-priority workloads.
     public func childQoS(_ qos: DispatchQoS) -> Self {
         self.childQoS = qos
         return self
@@ -236,7 +238,7 @@ public final class NIOTSListenerBootstrap {
         return self
     }
 
-    /// Specifies the TCP options to use on the child `Channel`s.
+    /// Specifies the TCP options to use on child channels.
     public func childTCPOptions(_ options: NWProtocolTCP.Options) -> Self {
         self.childTCPOptions = options
         return self
@@ -248,13 +250,16 @@ public final class NIOTSListenerBootstrap {
         return self
     }
 
-    /// Specifies the TLS options to use on the child `Channel`s.
+    /// Specifies the TLS options to use on child channels.
     public func childTLSOptions(_ options: NWProtocolTLS.Options) -> Self {
         self.childTLSOptions = options
         return self
     }
 
-    /// Customise the `NWParameters` to be used when creating the `NWConnection` for the listener.
+    /// Customizes the network parameters used to create the listener.
+    ///
+    /// Use `configurator` to modify the `NWParameters` before the bootstrap creates the
+    /// `NWListener`.
     public func configureNWParameters(
         _ configurator: @Sendable @escaping (NWParameters) -> Void
     ) -> Self {
@@ -262,7 +267,10 @@ public final class NIOTSListenerBootstrap {
         return self
     }
 
-    /// Customise the `NWParameters` to be used when creating the `NWConnection`s for the child `Channel`s.
+    /// Customizes the network parameters used to create connections for child channels.
+    ///
+    /// Use `configurator` to modify the `NWParameters` before the listener creates `NWConnection`
+    /// instances for child `Channel` connections.
     public func configureChildNWParameters(
         _ configurator: @Sendable @escaping (NWParameters) -> Void
     ) -> Self {
@@ -270,21 +278,20 @@ public final class NIOTSListenerBootstrap {
         return self
     }
 
-    /// Specifies a type of Multipath service to use for this listener, instead of the default
-    /// service type for the event loop.
+    /// Specifies a multipath service type for this listener instead of the event loop default.
     ///
-    /// Warning: Multipath service doesn't seem supported on the listener side yet, as
-    /// described on https://www.mptcp.dev/macOS.html. Note that enabling Multipath
-    /// may then generate unexpected errors, use this function with caution.
+    /// > Important: Listeners don't appear to support multipath service, as described at
+    /// > https://www.mptcp.dev/macOS.html. Enabling multipath can cause unexpected errors,
+    /// > so use this method with caution.
     public func withMultipath(_ type: NWParameters.MultipathServiceType) -> Self {
         self.serverChannelOption(NIOTSChannelOptions.multipathServiceType, value: type)
     }
 
-    /// Bind the listening channel to `host` and `port`.
+    /// Binds the listening channel to the specified host and port.
     ///
-    /// - parameters:
-    ///     - host: The host to bind on.
-    ///     - port: The port to bind on.
+    /// - Parameters:
+    ///   - host: The host to bind on.
+    ///   - port: The port to bind on.
     public func bind(host: String, port: Int) -> EventLoopFuture<Channel> {
         let validPortRange = Int(UInt16.min)...Int(UInt16.max)
         guard validPortRange.contains(port) else {
@@ -304,20 +311,21 @@ public final class NIOTSListenerBootstrap {
         }
     }
 
-    /// Bind the listening channel to `address`.
+    /// Binds the listening channel to the specified socket address.
     ///
-    /// - parameters:
-    ///     - address: The `SocketAddress` to bind on.
+    /// - Parameters:
+    ///   - address: The `SocketAddress` to bind on.
     public func bind(to address: SocketAddress) -> EventLoopFuture<Channel> {
         self.bind0(shouldRegister: true) { (channel, promise) in
             channel.bind(to: address, promise: promise)
         }
     }
 
-    /// Bind the listening channel to a UNIX Domain Socket.
+    /// Binds the listening channel to a UNIX domain socket.
     ///
-    /// - parameters:
-    ///     - unixDomainSocketPath: The _Unix domain socket_ path to bind to. `unixDomainSocketPath` must not exist, it will be created by the system.
+    /// - Parameters:
+    ///   - unixDomainSocketPath: The UNIX domain socket path to bind to. The path must not exist;
+    ///     the system creates it.
     public func bind(unixDomainSocketPath: String) -> EventLoopFuture<Channel> {
         self.bind0(shouldRegister: true) { (channel, promise) in
             do {
@@ -329,20 +337,20 @@ public final class NIOTSListenerBootstrap {
         }
     }
 
-    /// Bind the listening channel to a given `NWEndpoint`.
+    /// Binds the listening channel to the specified network endpoint.
     ///
-    /// - parameters:
-    ///     - endpoint: The `NWEndpoint` to bind this channel to.
+    /// - Parameters:
+    ///   - endpoint: The `NWEndpoint` to bind this channel to.
     public func bind(endpoint: NWEndpoint) -> EventLoopFuture<Channel> {
         self.bind0(shouldRegister: true) { (channel, promise) in
             channel.triggerUserOutboundEvent(NIOTSNetworkEvents.BindToNWEndpoint(endpoint: endpoint), promise: promise)
         }
     }
 
-    /// Bind the listening channel to an existing `NWListener`.
+    /// Binds the listening channel to an existing network listener.
     ///
-    /// - parameters:
-    ///     - listener: The NWListener to wrap.
+    /// - Parameters:
+    ///   - listener: The `NWListener` to wrap.
     public func withNWListener(_ listener: NWListener) -> EventLoopFuture<Channel> {
         self.bind0(existingNWListener: listener, shouldRegister: false) { channel, promise in
             channel.registerAlreadyConfigured0(promise: promise)
@@ -440,15 +448,16 @@ public final class NIOTSListenerBootstrap {
 
 @available(macOS 10.15, iOS 13, tvOS 13, watchOS 6, *)
 extension NIOTSListenerBootstrap {
-    /// Bind the listening channel to `host` and `port`.
+    /// Binds the listening channel to the specified host and port and returns an async channel.
     ///
     /// - Parameters:
     ///   - host: The host to bind on.
     ///   - port: The port to bind on.
-    ///   - serverBackPressureStrategy: The back pressure strategy used by the server socket channel.
-    ///   - channelInitializer: A closure to initialize the channel. The return value of this closure is returned from the `bind`
-    ///     method.
-    /// - Returns: The result of the channel initializer.
+    ///   - serverBackPressureStrategy: The back pressure strategy that the server socket channel uses.
+    ///   - childChannelInitializer: A closure that initializes each accepted child channel. The
+    ///     returned `NIOAsyncChannel` yields the result of this closure for each connection.
+    /// - Returns: A `NIOAsyncChannel` that wraps the listening channel and yields each child
+    ///   channel initializer's result.
     @available(macOS 10.15, iOS 13, tvOS 13, watchOS 6, *)
     public func bind<Output: Sendable>(
         host: String,
@@ -485,14 +494,15 @@ extension NIOTSListenerBootstrap {
         ).get()
     }
 
-    /// Bind the listening channel to `address`.
+    /// Binds the listening channel to the specified socket address and returns an async channel.
     ///
     /// - Parameters:
     ///   - address: The `SocketAddress` to bind on.
-    ///   - serverBackPressureStrategy: The back pressure strategy used by the server socket channel.
-    ///   - channelInitializer: A closure to initialize the channel. The return value of this closure is returned from the `bind`
-    ///     method.
-    /// - Returns: The result of the channel initializer.
+    ///   - serverBackPressureStrategy: The back pressure strategy that the server socket channel uses.
+    ///   - childChannelInitializer: A closure that initializes each accepted child channel. The
+    ///     returned `NIOAsyncChannel` yields the result of this closure for each connection.
+    /// - Returns: A `NIOAsyncChannel` that wraps the listening channel and yields each child
+    ///   channel initializer's result.
     @available(macOS 10.15, iOS 13, tvOS 13, watchOS 6, *)
     public func bind<Output: Sendable>(
         to address: SocketAddress,
@@ -515,14 +525,15 @@ extension NIOTSListenerBootstrap {
         ).get()
     }
 
-    /// Bind the listening channel to a given `NWEndpoint`.
+    /// Binds the listening channel to the specified network endpoint and returns an async channel.
     ///
     /// - Parameters:
     ///   - endpoint: The `NWEndpoint` to bind this channel to.
-    ///   - serverBackPressureStrategy: The back pressure strategy used by the server socket channel.
-    ///   - channelInitializer: A closure to initialize the channel. The return value of this closure is returned from the `bind`
-    ///     method.
-    /// - Returns: The result of the channel initializer.
+    ///   - serverBackPressureStrategy: The back pressure strategy that the server socket channel uses.
+    ///   - childChannelInitializer: A closure that initializes each accepted child channel. The
+    ///     returned `NIOAsyncChannel` yields the result of this closure for each connection.
+    /// - Returns: A `NIOAsyncChannel` that wraps the listening channel and yields each child
+    ///   channel initializer's result.
     @available(macOS 10.15, iOS 13, tvOS 13, watchOS 6, *)
     public func bind<Output: Sendable>(
         endpoint: NWEndpoint,
@@ -548,14 +559,15 @@ extension NIOTSListenerBootstrap {
         ).get()
     }
 
-    /// Bind the listening channel to an existing `NWListener`.
+    /// Binds the listening channel to an existing network listener and returns an async channel.
     ///
     /// - Parameters:
-    ///   - listener: The NWListener to wrap.
-    ///   - serverBackPressureStrategy: The back pressure strategy used by the server socket channel.
-    ///   - channelInitializer: A closure to initialize the channel. The return value of this closure is returned from the `bind`
-    ///     method.
-    /// - Returns: The result of the channel initializer.
+    ///   - listener: The `NWListener` to wrap.
+    ///   - serverBackPressureStrategy: The back pressure strategy that the server socket channel uses.
+    ///   - childChannelInitializer: A closure that initializes each accepted child channel. The
+    ///     returned `NIOAsyncChannel` yields the result of this closure for each connection.
+    /// - Returns: A `NIOAsyncChannel` that wraps the listening channel and yields each child
+    ///   channel initializer's result.
     @available(macOS 10.15, iOS 13, tvOS 13, watchOS 6, *)
     public func withNWListener<Output: Sendable>(
         _ listener: NWListener,

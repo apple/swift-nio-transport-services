@@ -15,66 +15,95 @@
 import NIOCore
 import Network
 
-/// Options that can be set explicitly and only on bootstraps provided by `NIOTransportServices`.
+/// Channel options specific to NIO Transport Services bootstraps.
+///
+/// You can set these options only on bootstraps that `NIOTransportServices` provides.
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 public struct NIOTSChannelOptions: Sendable {
-    /// See: ``Types/NIOTSWaitForActivityOption``.
+    /// An option that controls whether a channel waits for network activity during connection.
+    ///
+    /// See ``Types/NIOTSWaitForActivityOption``.
     public static let waitForActivity = NIOTSChannelOptions.Types.NIOTSWaitForActivityOption()
 
-    /// See: ``Types/NIOTSEnablePeerToPeerOption``.
+    /// An option that controls whether a channel advertises services using peer-to-peer connectivity.
+    ///
+    /// See ``Types/NIOTSEnablePeerToPeerOption``.
     public static let enablePeerToPeer = NIOTSChannelOptions.Types.NIOTSEnablePeerToPeerOption()
 
-    /// See: ``Types/NIOTSAllowLocalEndpointReuse``.
+    /// An option that controls whether a channel can reuse a recently used local TCP address.
+    ///
+    /// See ``Types/NIOTSAllowLocalEndpointReuse``.
     public static let allowLocalEndpointReuse = NIOTSChannelOptions.Types.NIOTSAllowLocalEndpointReuse()
 
-    /// See: ``Types/NIOTSCurrentPathOption``.
+    /// An option that accesses the current network path of the underlying connection.
+    ///
+    /// See ``Types/NIOTSCurrentPathOption``.
     public static let currentPath = NIOTSChannelOptions.Types.NIOTSCurrentPathOption()
 
-    /// See: ``Types/NIOTSMetadataOption``
+    /// A closure that creates an option for accessing metadata for a network protocol.
+    ///
+    /// See ``Types/NIOTSMetadataOption``.
     public static let metadata = {
         @Sendable (definition: NWProtocolDefinition) -> NIOTSChannelOptions.Types.NIOTSMetadataOption in
         .init(definition: definition)
     }
 
-    /// See: ``Types/NIOTSEstablishmentReportOption``.
+    /// An option that accesses the establishment report of the underlying connection.
+    ///
+    /// See ``Types/NIOTSEstablishmentReportOption``.
     @available(OSX 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
     public static let establishmentReport = NIOTSChannelOptions.Types.NIOTSEstablishmentReportOption()
 
-    /// See: ``Types/NIOTSDataTransferReportOption``.
+    /// An option that accesses the data transfer report of the underlying connection.
+    ///
+    /// See ``Types/NIOTSDataTransferReportOption``.
     @available(OSX 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
     public static let dataTransferReport = NIOTSChannelOptions.Types.NIOTSDataTransferReportOption()
 
-    /// See: ``Types/NIOTSMultipathOption``
+    /// An option that sets the multipath service type for a connection or listener.
+    ///
+    /// See ``Types/NIOTSMultipathOption``.
     public static let multipathServiceType = NIOTSChannelOptions.Types.NIOTSMultipathOption()
 
-    /// See: ``Types/NIOTSConnectionOption``.
+    /// An option that accesses the underlying network connection for a channel.
+    ///
+    /// See ``Types/NIOTSConnectionOption``.
     @available(macOS 14.0, iOS 17.0, watchOS 10.0, tvOS 17.0, *)
     public static let connection = NIOTSChannelOptions.Types.NIOTSConnectionOption()
 
-    /// See: ``Types/NIOTSListenerOption``.
+    /// An option that accesses the underlying network listener for a channel.
+    ///
+    /// See ``Types/NIOTSListenerOption``.
     @available(macOS 14.0, iOS 17.0, watchOS 10.0, tvOS 17.0, *)
     public static let listener = NIOTSChannelOptions.Types.NIOTSListenerOption()
 
-    /// See: ``Types/NIOTSMinimumIncompleteReceiveLengthOption``.
+    /// An option that controls the minimum incomplete receive length for a connection.
+    ///
+    /// See ``Types/NIOTSMinimumIncompleteReceiveLengthOption``.
     public static let minimumIncompleteReceiveLength = NIOTSChannelOptions.Types
         .NIOTSMinimumIncompleteReceiveLengthOption()
 
-    /// See: ``Types/NIOTSMaximumReceiveLengthOption``.
+    /// An option that controls the maximum receive length for a single completion on a connection.
+    ///
+    /// See ``Types/NIOTSMaximumReceiveLengthOption``.
     public static let maximumReceiveLength = NIOTSChannelOptions.Types.NIOTSMaximumReceiveLengthOption()
 }
 
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 extension NIOTSChannelOptions {
-    /// A namespace for ``NIOTSChannelOptions`` datastructures.
+    /// A namespace for transport services channel option types.
+    ///
+    /// Contains the concrete `ChannelOption` types exposed through ``NIOTSChannelOptions``.
     public enum Types: Sendable {
-        /// ``NIOTSWaitForActivityOption`` controls whether the `Channel` should wait for connection changes
-        /// during the connection process if the connection attempt fails. If Network.framework believes that
-        /// a connection may succeed in future, it may transition into the `.waiting` state. By default, this option
-        /// is set to `true` and NIO allows this state transition, though it does count time in that state against
-        /// the timeout. If this option is set to `false`, transitioning into this state will be treated the same as
-        /// transitioning into the `failed` state, causing immediate connection failure.
+        /// An option that controls whether a channel waits for network changes when a connection attempt fails.
         ///
-        /// This option is only valid with ``NIOTSConnectionBootstrap``.
+        /// If Network.framework expects that a connection might succeed later, it can transition
+        /// into the `.waiting` state. By default, this option is `true` and NIO allows this state
+        /// transition while counting time in `.waiting` against the connection timeout. When you
+        /// set this option to `false`, NIO treats `.waiting` the same as the `.failed` state,
+        /// causing immediate connection failure.
+        ///
+        /// This option is valid only with ``NIOTSConnectionBootstrap``.
         @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
         public struct NIOTSWaitForActivityOption: ChannelOption, Equatable {
             public typealias Value = Bool
@@ -82,11 +111,12 @@ extension NIOTSChannelOptions {
             public init() {}
         }
 
-        /// ``NIOTSEnablePeerToPeerOption`` controls whether the `Channel` will advertise services using peer-to-peer
-        /// connectivity. Setting this to true is the equivalent of setting `NWParameters.enablePeerToPeer` to
-        /// `true`. By default this option is set to `false`.
+        /// An option that controls whether a channel advertises services using peer-to-peer connectivity.
         ///
-        /// This option must be set on the bootstrap: setting it after the channel is initialized will have no effect.
+        /// Setting this option to `true` is equivalent to setting `NWParameters.enablePeerToPeer`
+        /// to `true`. By default, this option is `false`.
+        ///
+        /// Set this option on the bootstrap; setting it after channel initialization has no effect.
         @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
         public struct NIOTSEnablePeerToPeerOption: ChannelOption, Equatable {
             public typealias Value = Bool
@@ -94,11 +124,12 @@ extension NIOTSChannelOptions {
             public init() {}
         }
 
-        /// ``NIOTSAllowLocalEndpointReuse`` controls whether the `Channel` can reuse a TCP address recently used.
-        ///  Setting this to true is the equivalent of setting at least one of `REUSEADDR` and `REUSEPORT` to
-        /// `true`. By default this option is set to `false`.
+        /// An option that controls whether a channel can reuse a recently used local TCP address.
         ///
-        /// This option must be set on the bootstrap: setting it after the channel is initialized will have no effect.
+        /// Setting this option to `true` is equivalent to setting at least one of `REUSEADDR` or
+        /// `REUSEPORT` to `true`. By default, this option is `false`.
+        ///
+        /// Set this option on the bootstrap; setting it after channel initialization has no effect.
         @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
         public struct NIOTSAllowLocalEndpointReuse: ChannelOption, Equatable {
             public typealias Value = Bool
@@ -106,9 +137,11 @@ extension NIOTSChannelOptions {
             public init() {}
         }
 
-        /// ``NIOTSCurrentPathOption`` accesses the `NWConnection.currentPath` of the underlying connection.
+        /// An option that accesses the current network path of the underlying connection.
         ///
-        /// This option is only valid with ``NIOTSConnectionBootstrap``.
+        /// Retrieves `NWConnection.currentPath` from the underlying `NWConnection`.
+        ///
+        /// This option is valid only with ``NIOTSConnectionBootstrap``.
         @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
         public struct NIOTSCurrentPathOption: ChannelOption, Equatable {
             public typealias Value = NWPath
@@ -116,9 +149,11 @@ extension NIOTSChannelOptions {
             public init() {}
         }
 
-        /// ``NIOTSMetadataOption`` accesses the metadata for a given `NWProtocol`.
+        /// An option that accesses protocol metadata for a specific network protocol.
         ///
-        /// This option is only valid with ``NIOTSConnectionBootstrap``.
+        /// Retrieves `NWProtocolMetadata` for the specified `NWProtocolDefinition`.
+        ///
+        /// This option is valid only with ``NIOTSConnectionBootstrap``.
         @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
         public struct NIOTSMetadataOption: ChannelOption, Equatable {
             public typealias Value = NWProtocolMetadata
@@ -130,9 +165,11 @@ extension NIOTSChannelOptions {
             }
         }
 
-        /// ``NIOTSEstablishmentReportOption`` accesses the `NWConnection.EstablishmentReport` of the underlying connection.
+        /// An option that accesses the establishment report of the underlying connection.
         ///
-        /// This option is only valid with ``NIOTSConnectionBootstrap``.
+        /// Retrieves `NWConnection.EstablishmentReport` from the underlying `NWConnection`.
+        ///
+        /// This option is valid only with ``NIOTSConnectionBootstrap``.
         @available(OSX 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
         public struct NIOTSEstablishmentReportOption: ChannelOption, Equatable {
             public typealias Value = EventLoopFuture<NWConnection.EstablishmentReport?>
@@ -140,9 +177,12 @@ extension NIOTSChannelOptions {
             public init() {}
         }
 
-        /// ``NIOTSDataTransferReportOption`` accesses the `NWConnection.DataTransferReport` of the underlying connection.
+        /// An option that accesses the data transfer report of the underlying connection.
         ///
-        /// This option is only valid with ``NIOTSConnectionBootstrap``.
+        /// Retrieves an `NWConnection.PendingDataTransferReport` from the underlying `NWConnection`
+        /// so you can collect a data transfer report.
+        ///
+        /// This option is valid only with ``NIOTSConnectionBootstrap``.
         @available(OSX 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
         public struct NIOTSDataTransferReportOption: ChannelOption, Equatable {
             public typealias Value = NWConnection.PendingDataTransferReport
@@ -150,8 +190,9 @@ extension NIOTSChannelOptions {
             public init() {}
         }
 
-        /// ``NIOTSMultipathOption`` sets the multipath behaviour for a given `NWConnection`
-        /// or `NWListener`.
+        /// An option that sets the multipath behavior for a network connection or listener.
+        ///
+        /// Configures `NWParameters.MultipathServiceType` for an `NWConnection` or `NWListener`.
         @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
         public struct NIOTSMultipathOption: ChannelOption, Equatable {
             public typealias Value = NWParameters.MultipathServiceType
@@ -159,13 +200,15 @@ extension NIOTSChannelOptions {
             public init() {}
         }
 
-        /// ``NIOTSConnectionOption`` accesses the `NWConnection` of the underlying connection.
+        /// An option that accesses the underlying network connection for a channel.
         ///
-        /// > Warning: Callers must be extremely careful with this option, as it is easy to break an existing
-        /// > connection that uses it. NIOTS doesn't support arbitrary modifications of the `NWConnection`
-        /// > underlying a `Channel`.
+        /// Retrieves the `NWConnection` backing a `Channel`.
         ///
-        /// This option is only valid with a `Channel` backed by an `NWConnection`.
+        /// > Warning: Use this option with care, because modifying the `NWConnection` directly can
+        /// > break an existing connection. NIO Transport Services doesn't support arbitrary
+        /// > modifications to the `NWConnection` underlying a `Channel`.
+        ///
+        /// This option is valid only with a `Channel` backed by an `NWConnection`.
         @available(macOS 14.0, iOS 17.0, watchOS 10.0, tvOS 17.0, *)
         public struct NIOTSConnectionOption: ChannelOption, Equatable {
             public typealias Value = NWConnection?
@@ -173,13 +216,15 @@ extension NIOTSChannelOptions {
             public init() {}
         }
 
-        /// ``NIOTSListenerOption`` accesses the `NWListener` of the underlying connection.
+        /// An option that accesses the underlying network listener for a channel.
         ///
-        /// > Warning: Callers must be extremely careful with this option, as it is easy to break an existing
-        /// > connection that uses it. NIOTS doesn't support arbitrary modifications of the `NWListener`
-        /// > underlying a `Channel`.
+        /// Retrieves the `NWListener` backing a `Channel`.
         ///
-        /// This option is only valid with a `Channel` backed by an `NWListener`.
+        /// > Warning: Use this option with care, because modifying the `NWListener` directly can
+        /// > break an existing listener. NIO Transport Services doesn't support arbitrary
+        /// > modifications to the `NWListener` underlying a `Channel`.
+        ///
+        /// This option is valid only with a `Channel` backed by an `NWListener`.
         @available(macOS 14.0, iOS 17.0, watchOS 10.0, tvOS 17.0, *)
         public struct NIOTSListenerOption: ChannelOption, Equatable {
             public typealias Value = NWListener?
@@ -187,20 +232,23 @@ extension NIOTSChannelOptions {
             public init() {}
         }
 
-        /// ``NIOTSMinimumIncompleteReceiveLengthOption`` controls the minimum length to receive from a given
-        /// `NWConnection`, until the content is complete.
+        /// An option that controls the minimum incomplete receive length for a connection.
         ///
-        /// This option is only valid with a `Channel` backed by an `NWConnection`.
+        /// Sets the minimum byte length to receive from an `NWConnection` until the content is
+        /// complete.
+        ///
+        /// This option is valid only with a `Channel` backed by an `NWConnection`.
         public struct NIOTSMinimumIncompleteReceiveLengthOption: ChannelOption, Equatable {
             public typealias Value = Int
 
             public init() {}
         }
 
-        /// ``NIOTSMaximumReceiveLengthOption`` controls the maximum length to receive from a given
-        /// `NWConnection` in a single completion.
+        /// An option that controls the maximum receive length for a single completion on a connection.
         ///
-        /// This option is only valid with a `Channel` backed by an `NWConnection`.
+        /// Sets the maximum byte length to receive from an `NWConnection` in a single completion.
+        ///
+        /// This option is valid only with a `Channel` backed by an `NWConnection`.
         public struct NIOTSMaximumReceiveLengthOption: ChannelOption, Equatable {
             public typealias Value = Int
 
@@ -209,12 +257,16 @@ extension NIOTSChannelOptions {
     }
 }
 
-/// See: ``NIOTSChannelOptions/Types/NIOTSWaitForActivityOption``.
+/// An alias for the wait-for-activity channel option.
+///
+/// See ``NIOTSChannelOptions/Types/NIOTSWaitForActivityOption``.
 @available(*, deprecated, renamed: "NIOTSChannelOptions.Types.NIOTSWaitForActivityOption")
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 public typealias NIOTSWaitForActivityOption = NIOTSChannelOptions.Types.NIOTSWaitForActivityOption
 
-/// See: ``NIOTSChannelOptions/Types/NIOTSEnablePeerToPeerOption``
+/// An alias for the peer-to-peer channel option.
+///
+/// See ``NIOTSChannelOptions/Types/NIOTSEnablePeerToPeerOption``.
 @available(*, deprecated, renamed: "NIOTSChannelOptions.Types.NIOTSEnablePeerToPeerOption")
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 public typealias NIOTSEnablePeerToPeerOption = NIOTSChannelOptions.Types.NIOTSEnablePeerToPeerOption

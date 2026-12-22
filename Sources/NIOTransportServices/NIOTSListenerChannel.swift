@@ -73,9 +73,9 @@ internal final class NIOTSListenerChannel: StateManagedListenerChannel<NIOTSConn
         }
     }
 
-    /// Create a `NIOTSListenerChannel` on a given `NIOTSEventLoop`.
+    /// Creates a listener channel on the specified transport services event loop.
     ///
-    /// Note that `NIOTSListenerChannel` objects cannot be created on arbitrary loops types.
+    /// You can't create `NIOTSListenerChannel` instances on arbitrary `EventLoop` types.
     internal convenience init(
         eventLoop: NIOTSEventLoop,
         qos: DispatchQoS? = nil,
@@ -101,7 +101,9 @@ internal final class NIOTSListenerChannel: StateManagedListenerChannel<NIOTSConn
         )
     }
 
-    /// Create a `NIOTSListenerChannel` with an already-established `NWListener`.
+    /// Creates a listener channel wrapping an existing network listener.
+    ///
+    /// Wraps an already-established `NWListener` on the specified `NIOTSEventLoop`.
     internal convenience init(
         wrapping listener: NWListener,
         on eventLoop: NIOTSEventLoop,
@@ -130,7 +132,9 @@ internal final class NIOTSListenerChannel: StateManagedListenerChannel<NIOTSConn
         )
     }
 
-    /// Called by the underlying `NWListener` when a new connection has been received.
+    /// Handles a new inbound connection from the underlying network listener.
+    ///
+    /// The underlying `NWListener` calls this method when it receives a new `NWConnection`.
     internal override func newConnectionHandler(connection: NWConnection) {
         guard self.isActive else {
             return

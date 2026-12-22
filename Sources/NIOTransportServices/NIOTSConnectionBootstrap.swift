@@ -17,10 +17,10 @@ import NIOCore
 import Dispatch
 import Network
 
-/// A ``NIOTSConnectionBootstrap`` is an easy way to bootstrap a channel when creating network clients.
+/// A bootstrap that creates and configures channels for network clients.
 ///
-/// Usually you re-use a ``NIOTSConnectionBootstrap`` once you set it up, calling `connect` multiple times on the same bootstrap.
-/// This way you ensure that the same `EventLoop`s will be shared across all your connections.
+/// Configure a ``NIOTSConnectionBootstrap`` once and reuse it by calling `connect` multiple times
+/// on the same instance. This ensures all your connections share the same event loops.
 ///
 /// Example:
 ///
@@ -34,10 +34,10 @@ import Network
 ///             channel.pipeline.addHandler(MyChannelHandler())
 ///         }
 ///     try! bootstrap.connect(host: "example.org", port: 12345).wait()
-///     /* the Channel is now connected */
+///     // The channel is now connected.
 /// ```
 ///
-/// The connected channel will operate on `ByteBuffer` as inbound and on `IOData` as outbound messages.
+/// The connected channel operates on `ByteBuffer` as inbound data and `IOData` as outbound data.
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 public final class NIOTSConnectionBootstrap {
     private let group: EventLoopGroup
@@ -64,15 +64,16 @@ public final class NIOTSConnectionBootstrap {
     private var protocolHandlers: (@Sendable () -> [ChannelHandler])? = nil
     private var nwParametersConfigurator: (@Sendable (NWParameters) -> Void)?
 
-    /// Create a ``NIOTSConnectionBootstrap`` on the `EventLoopGroup` `group`.
+    /// Creates a connection bootstrap for the specified event loop group.
     ///
-    /// The `EventLoopGroup` `group` must be compatible, otherwise the program will crash. ``NIOTSConnectionBootstrap`` is
-    /// compatible only with ``NIOTSEventLoopGroup`` as well as the `EventLoop`s returned by
-    /// ``NIOTSEventLoopGroup/next()``. See ``init(validatingGroup:)`` for a fallible initializer for
-    /// situations where it's impossible to tell ahead of time if the `EventLoopGroup` is compatible or not.
+    /// The `EventLoopGroup` `group` must be compatible, or the program crashes.
+    /// ``NIOTSConnectionBootstrap`` is compatible only with ``NIOTSEventLoopGroup`` and the
+    /// `EventLoop` instances that ``NIOTSEventLoopGroup/next()`` returns. Use
+    /// ``init(validatingGroup:)`` when you can't tell ahead of time whether the
+    /// `EventLoopGroup` is compatible.
     ///
-    /// - parameters:
-    ///     - group: The `EventLoopGroup` to use.
+    /// - Parameters:
+    ///   - group: The `EventLoopGroup` to use.
     public convenience init(group: EventLoopGroup) {
         guard NIOTSBootstraps.isCompatible(group: group) else {
             preconditionFailure(
@@ -84,19 +85,18 @@ public final class NIOTSConnectionBootstrap {
         self.init(validatingGroup: group)!
     }
 
-    /// Create a ``NIOTSConnectionBootstrap`` on the ``NIOTSEventLoopGroup`` `group`.
+    /// Creates a connection bootstrap for the specified transport services event loop group.
     ///
-    /// - parameters:
-    ///     - group: The ``NIOTSEventLoopGroup`` to use.
+    /// - Parameters:
+    ///   - group: The ``NIOTSEventLoopGroup`` to use.
     public convenience init(group: NIOTSEventLoopGroup) {
         self.init(group: group as EventLoopGroup)
     }
 
-    /// Create a ``NIOTSConnectionBootstrap`` on the ``NIOTSEventLoopGroup`` `group`, validating
-    /// that the `EventLoopGroup` is compatible with ``NIOTSConnectionBootstrap``.
+    /// Creates a connection bootstrap after validating that the event loop group is compatible.
     ///
-    /// - parameters:
-    ///     - group: The `EventLoopGroup` to use.
+    /// - Parameters:
+    ///   - group: The `EventLoopGroup` to use.
     public init?(validatingGroup group: EventLoopGroup) {
         guard NIOTSBootstraps.isCompatible(group: group) else {
             return nil
@@ -107,66 +107,67 @@ public final class NIOTSConnectionBootstrap {
         self._channelInitializer = { channel in channel.eventLoop.makeSucceededVoidFuture() }
     }
 
-    /// Initialize the connected channel with `initializer`. The most common task in initializer is to add
-    /// `ChannelHandler`s to the `ChannelPipeline`.
+    /// Initializes the connected channel with the specified closure.
     ///
-    /// The connected `Channel` will operate on `ByteBuffer` as inbound and `IOData` as outbound messages.
+    /// The most common task in the initializer is adding `ChannelHandler` instances to the
+    /// `ChannelPipeline`. The connected `Channel` operates on `ByteBuffer` as inbound data and
+    /// `IOData` as outbound data.
     ///
-    /// - parameters:
-    ///     - handler: A closure that initializes the provided `Channel`.
+    /// - Parameters:
+    ///   - handler: A closure that initializes the provided `Channel`.
     @preconcurrency
     public func channelInitializer(_ handler: @escaping @Sendable (Channel) -> EventLoopFuture<Void>) -> Self {
         self._channelInitializer = handler
         return self
     }
 
-    /// Specifies a `ChannelOption` to be applied to the channel.
+    /// Specifies a channel option to apply to the channel.
     ///
-    /// - parameters:
-    ///     - option: The option to be applied.
-    ///     - value: The value for the option.
+    /// - Parameters:
+    ///   - option: The `ChannelOption` to apply.
+    ///   - value: The value for the option.
     public func channelOption<Option: ChannelOption>(_ option: Option, value: Option.Value) -> Self {
         channelOptions.append(key: option, value: value)
         return self
     }
 
     /// Specifies a timeout to apply to a connection attempt.
-    //
-    /// - parameters:
-    ///     - timeout: The timeout that will apply to the connection attempt.
+    ///
+    /// - Parameters:
+    ///   - timeout: The timeout that applies to the connection attempt.
     public func connectTimeout(_ timeout: TimeAmount) -> Self {
         self.connectTimeout = timeout
         return self
     }
 
-    /// Specifies a QoS to use for this connection, instead of the default QoS for the
-    /// event loop.
+    /// Specifies a quality of service for this connection instead of the event loop default.
     ///
-    /// This allows unusually high or low priority workloads to be appropriately scheduled.
+    /// Use this method to schedule high-priority or low-priority workloads.
     public func withQoS(_ qos: DispatchQoS) -> Self {
         self.qos = qos
         return self
     }
 
-    /// Specifies the TCP options to use on the `Channel`s.
+    /// Specifies the TCP options to use on the channels.
     public func tcpOptions(_ options: NWProtocolTCP.Options) -> Self {
         self.tcpOptions = options
         return self
     }
 
-    /// Specifies the TLS options to use on the `Channel`s.
+    /// Specifies the TLS options to use on the channels.
     public func tlsOptions(_ options: NWProtocolTLS.Options) -> Self {
         self.tlsOptions = options
         return self
     }
 
-    /// Specifies a type of Multipath service to use for this connection, instead of the default
-    /// service type for the event loop.
+    /// Specifies a multipath service type for this connection instead of the event loop default.
     public func withMultipath(_ type: NWParameters.MultipathServiceType) -> Self {
         self.channelOption(NIOTSChannelOptions.multipathServiceType, value: type)
     }
 
-    /// Customise the `NWParameters` to be used when creating the connection.
+    /// Customizes the network parameters used to create the connection.
+    ///
+    /// Use `configurator` to modify the `NWParameters` before the bootstrap creates the connection.
     public func configureNWParameters(
         _ configurator: @Sendable @escaping (NWParameters) -> Void
     ) -> Self {
@@ -174,12 +175,12 @@ public final class NIOTSConnectionBootstrap {
         return self
     }
 
-    /// Specify the `host` and `port` to connect to for the TCP `Channel` that will be established.
+    /// Connects a TCP channel to the specified host and port.
     ///
-    /// - parameters:
-    ///     - host: The host to connect to.
-    ///     - port: The port to connect to.
-    /// - returns: An `EventLoopFuture<Channel>` to deliver the `Channel` when connected.
+    /// - Parameters:
+    ///   - host: The host to connect to.
+    ///   - port: The port to connect to.
+    /// - Returns: An `EventLoopFuture<Channel>` that delivers the `Channel` when connected.
     public func connect(host: String, port: Int) -> EventLoopFuture<Channel> {
         let validPortRange = Int(UInt16.min)...Int(UInt16.max)
         guard validPortRange.contains(port) else {
@@ -192,22 +193,22 @@ public final class NIOTSConnectionBootstrap {
         return self.connect(endpoint: NWEndpoint.hostPort(host: .init(host), port: actualPort))
     }
 
-    /// Specify the `address` to connect to for the TCP `Channel` that will be established.
+    /// Connects a TCP channel to the specified socket address.
     ///
-    /// - parameters:
-    ///     - address: The address to connect to.
-    /// - returns: An `EventLoopFuture<Channel>` to deliver the `Channel` when connected.
+    /// - Parameters:
+    ///   - address: The address to connect to.
+    /// - Returns: An `EventLoopFuture<Channel>` that delivers the `Channel` when connected.
     public func connect(to address: SocketAddress) -> EventLoopFuture<Channel> {
         self.connect(shouldRegister: true) { channel, promise in
             channel.connect(to: address, promise: promise)
         }
     }
 
-    /// Specify the `unixDomainSocket` path to connect to for the UDS `Channel` that will be established.
+    /// Connects a channel to the specified UNIX domain socket path.
     ///
-    /// - parameters:
-    ///     - unixDomainSocketPath: The _Unix domain socket_ path to connect to.
-    /// - returns: An `EventLoopFuture<Channel>` to deliver the `Channel` when connected.
+    /// - Parameters:
+    ///   - unixDomainSocketPath: The UNIX domain socket path to connect to.
+    /// - Returns: An `EventLoopFuture<Channel>` that delivers the `Channel` when connected.
     public func connect(unixDomainSocketPath: String) -> EventLoopFuture<Channel> {
         do {
             let address = try SocketAddress(unixDomainSocketPath: unixDomainSocketPath)
@@ -217,7 +218,11 @@ public final class NIOTSConnectionBootstrap {
         }
     }
 
-    /// Specify the `endpoint` to connect to for the TCP `Channel` that will be established.
+    /// Connects a TCP channel to the specified network endpoint.
+    ///
+    /// - Parameters:
+    ///   - endpoint: The `NWEndpoint` to connect to.
+    /// - Returns: An `EventLoopFuture<Channel>` that delivers the `Channel` when connected.
     public func connect(endpoint: NWEndpoint) -> EventLoopFuture<Channel> {
         self.connect(shouldRegister: true) { channel, promise in
             channel.triggerUserOutboundEvent(
@@ -227,11 +232,11 @@ public final class NIOTSConnectionBootstrap {
         }
     }
 
-    /// Use a pre-existing `NWConnection` to connect a `Channel`.
+    /// Connects a channel using an existing network connection.
     ///
-    /// - parameters:
-    ///     - connection: The NWConnection to wrap.
-    /// - returns: An `EventLoopFuture<Channel>` to deliver the `Channel` when connected.
+    /// - Parameters:
+    ///   - connection: The `NWConnection` to wrap.
+    /// - Returns: An `EventLoopFuture<Channel>` that delivers the `Channel` when connected.
     public func withExistingNWConnection(_ connection: NWConnection) -> EventLoopFuture<Channel> {
         self.connect(existingNWConnection: connection, shouldRegister: false) { channel, promise in
             channel.registerAlreadyConfigured0(promise: promise)
@@ -297,12 +302,13 @@ public final class NIOTSConnectionBootstrap {
         }
     }
 
-    /// Sets the protocol handlers that will be added to the front of the `ChannelPipeline` right after the
-    /// `channelInitializer` has been called.
+    /// Sets the protocol handlers to add to the front of the channel pipeline after channel initialization.
     ///
-    /// Per bootstrap, you can only set the `protocolHandlers` once. Typically, `protocolHandlers` are used for the TLS
-    /// implementation. Most notably, `NIOClientTCPBootstrap`, NIO's "universal bootstrap" abstraction, uses
-    /// `protocolHandlers` to add the required `ChannelHandler`s for many TLS implementations.
+    /// The bootstrap adds these handlers to the front of the `ChannelPipeline` immediately after
+    /// `channelInitializer` runs. You can set `protocolHandlers` only once per bootstrap. Typically,
+    /// you use `protocolHandlers` for a TLS implementation. Most notably, `NIOClientTCPBootstrap`
+    /// — NIO's “universal bootstrap” abstraction — uses `protocolHandlers` to add the required
+    /// `ChannelHandler` instances for TLS implementations.
     @preconcurrency
     public func protocolHandlers(_ handlers: @Sendable @escaping () -> [ChannelHandler]) -> Self {
         precondition(self.protocolHandlers == nil, "protocol handlers can only be set once")
@@ -315,14 +321,14 @@ public final class NIOTSConnectionBootstrap {
 
 @available(macOS 10.15, iOS 13, tvOS 13, watchOS 6, *)
 extension NIOTSConnectionBootstrap {
-    /// Specify the `host` and `port` to connect to for the TCP `Channel` that will be established.
+    /// Connects a TCP channel asynchronously to the specified host and port and returns the initializer's result.
     ///
     /// - Parameters:
     ///   - host: The host to connect to.
     ///   - port: The port to connect to.
-    ///   - channelInitializer: A closure to initialize the channel. The return value of this closure is returned from the `connect`
-    ///     method.
-    /// - Returns: The result of the channel initializer.
+    ///   - channelInitializer: A closure that initializes the channel. The `connect` method returns
+    ///     this closure's result.
+    /// - Returns: The result of `channelInitializer`.
     @available(macOS 10.15, iOS 13, tvOS 13, watchOS 6, *)
     public func connect<Output: Sendable>(
         host: String,
@@ -340,13 +346,13 @@ extension NIOTSConnectionBootstrap {
         )
     }
 
-    /// Specify the `address` to connect to for the TCP `Channel` that will be established.
+    /// Connects a TCP channel asynchronously to the specified socket address and returns the initializer's result.
     ///
     /// - Parameters:
-    ///   - address: The address to connect to.
-    ///   - channelInitializer: A closure to initialize the channel. The return value of this closure is returned from the `connect`
-    ///     method.
-    /// - Returns: The result of the channel initializer.
+    ///   - address: The `SocketAddress` to connect to.
+    ///   - channelInitializer: A closure that initializes the channel. The `connect` method returns
+    ///     this closure's result.
+    /// - Returns: The result of `channelInitializer`.
     @available(macOS 10.15, iOS 13, tvOS 13, watchOS 6, *)
     public func connect<Output: Sendable>(
         to address: SocketAddress,
@@ -367,13 +373,13 @@ extension NIOTSConnectionBootstrap {
         ).get()
     }
 
-    /// Specify the `unixDomainSocket` path to connect to for the UDS `Channel` that will be established.
+    /// Connects a channel asynchronously to the specified UNIX domain socket path and returns the initializer's result.
     ///
     /// - Parameters:
-    ///   - unixDomainSocketPath: The _Unix domain socket_ path to connect to.
-    ///   - channelInitializer: A closure to initialize the channel. The return value of this closure is returned from the `connect`
-    ///     method.
-    /// - Returns: The result of the channel initializer.
+    ///   - unixDomainSocketPath: The UNIX domain socket path to connect to.
+    ///   - channelInitializer: A closure that initializes the channel. The `connect` method returns
+    ///     this closure's result.
+    /// - Returns: The result of `channelInitializer`.
     @available(macOS 10.15, iOS 13, tvOS 13, watchOS 6, *)
     public func connect<Output: Sendable>(
         unixDomainSocketPath: String,
@@ -386,13 +392,13 @@ extension NIOTSConnectionBootstrap {
         )
     }
 
-    /// Specify the `endpoint` to connect to for the TCP `Channel` that will be established.
+    /// Connects a TCP channel asynchronously to the specified network endpoint and returns the initializer's result.
     ///
     /// - Parameters:
-    ///   - endpoint: The endpoint to connect to.
-    ///   - channelInitializer: A closure to initialize the channel. The return value of this closure is returned from the `connect`
-    ///     method.
-    /// - Returns: The result of the channel initializer.
+    ///   - endpoint: The `NWEndpoint` to connect to.
+    ///   - channelInitializer: A closure that initializes the channel. The `connect` method returns
+    ///     this closure's result.
+    /// - Returns: The result of `channelInitializer`.
     @available(macOS 10.15, iOS 13, tvOS 13, watchOS 6, *)
     public func connect<Output: Sendable>(
         endpoint: NWEndpoint,
@@ -416,13 +422,13 @@ extension NIOTSConnectionBootstrap {
         ).get()
     }
 
-    /// Use a pre-existing `NWConnection` to connect a `Channel`.
+    /// Connects a channel asynchronously using an existing network connection and returns the initializer's result.
     ///
     /// - Parameters:
     ///   - connection: The `NWConnection` to wrap.
-    ///   - channelInitializer: A closure to initialize the channel. The return value of this closure is returned from the `connect`
-    ///     method.
-    /// - Returns: The result of the channel initializer.
+    ///   - channelInitializer: A closure that initializes the channel. The `withExistingNWConnection`
+    ///     method returns this closure's result.
+    /// - Returns: The result of `channelInitializer`.
     @available(macOS 10.15, iOS 13, tvOS 13, watchOS 6, *)
     public func withExistingNWConnection<Output: Sendable>(
         _ connection: NWConnection,
@@ -496,10 +502,11 @@ extension NIOTSConnectionBootstrap: Sendable {}
 
 @available(OSX 10.14, iOS 12.0, tvOS 12.0, watchOS 6.0, *)
 extension NIOTSConnectionBootstrap: NIOClientTCPBootstrapProtocol {
-    /// Apply any understood shorthand options to the bootstrap, removing them from the set of options if they are consumed.
-    /// - parameters:
-    ///     - options:  The options to try applying - the options applied should be consumed from here.
-    /// - returns: The updated bootstrap with any understood options applied.
+    /// Applies supported shorthand options to the bootstrap and removes each consumed option.
+    ///
+    /// - Parameters:
+    ///   - options: The options to try applying. The method consumes each option it applies.
+    /// - Returns: The updated bootstrap with supported options applied.
     public func _applyChannelConvenienceOptions(_ options: inout ChannelOptions.TCPConvenienceOptions) -> Self {
         var toReturn = self
         if options.consumeAllowLocalEndpointReuse().isSet {
