@@ -119,7 +119,7 @@ public final class NIOTSEventLoopGroup: EventLoopGroup {
 /// let bootstrap = NIOClientTCPBootstrap(NIOTSConnectionBootstrap(group: group), tls: tlsProvider)
 ///
 /// // Bootstrap a connection using the "universal bootstrapping mechanism".
-/// let connection = bootstrap.enableTLS()
+/// let connection = try bootstrap.enableTLS()
 ///                      .connect(host: "example.com", port: 443)
 ///                      .wait()
 /// ```

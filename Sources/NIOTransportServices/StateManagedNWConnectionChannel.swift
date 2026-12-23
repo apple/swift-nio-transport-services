@@ -177,7 +177,7 @@ extension StateManagedNWConnectionChannel {
         let data = self.unwrapData(data, as: ByteBuffer.self)
         self.pendingWrites.append((data, promise))
 
-        /// Queuing bytes can change the channel's writability state.
+        // Queuing bytes can change the channel's writability state.
         if self._backpressureManager.writabilityChanges(whenQueueingBytes: data.readableBytes) {
             self.pipeline.fireChannelWritabilityChanged()
         }

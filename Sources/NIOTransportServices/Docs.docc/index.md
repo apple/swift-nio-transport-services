@@ -34,7 +34,7 @@ In an Xcode project (Xcode 11 or later), choose File > Swift Packages > Add Pack
 
 NIO Transport Services runs on platforms that support Network.framework: macOS 10.14+, iOS 12+, tvOS 12+, and watchOS 6+.
 
-To let dependencies use NIO Transport Services when it's available and fall back to NIO when it isn't, all code lives behind import guards that check for Network.framework. As a result, you can build NIO Transport Services on platforms where Network.framework isn't available — including macOS 10.12+, iOS 10+, tvOS 10+, watchOS 6+, and Linux — but it only functions on macOS 10.14+, iOS 12+, tvOS 12+, and watchOS 6+.
+To let dependencies use NIO Transport Services when it's available and fall back to NIO when it isn't, all code lives behind import guards that check for Network.framework. As a result, you can build NIO Transport Services on platforms where Network.framework isn't available — including macOS 10.12+, iOS 10+, tvOS 10+, and Linux — but it only functions on macOS 10.14+, iOS 12+, tvOS 12+, and watchOS 6+.
 
 ### Versioning
 

@@ -120,9 +120,7 @@ public final class NIOTSDatagramConnectionBootstrap {
 
     /// Specifies the UDP options to use on the channels.
     ///
-    /// To retrieve the UDP options from connected channels, use
-    /// `NIOTSChannelOptions.UDPConfiguration`. You can't change the UDP configuration after calling
-    /// `connect`.
+    /// You can't change the UDP configuration after calling `connect`.
     public func udpOptions(_ options: NWProtocolUDP.Options) -> Self {
         self.udpOptions = options
         return self
@@ -130,9 +128,7 @@ public final class NIOTSDatagramConnectionBootstrap {
 
     /// Specifies the TLS options to use on the channels.
     ///
-    /// To retrieve the TLS options from connected channels, use
-    /// `NIOTSChannelOptions.TLSConfiguration`. You can't change the TLS configuration after calling
-    /// `connect`.
+    /// You can't change the TLS configuration after calling `connect`.
     public func tlsOptions(_ options: NWProtocolTLS.Options) -> Self {
         self.tlsOptions = options
         return self
